@@ -1,0 +1,52 @@
+{
+  "name": "react-example",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node --import ./server-security-bootstrap.mjs --import tsx server.ts",
+    "build": "vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs",
+    "start": "node --import ./server-security-bootstrap.mjs dist/server.cjs",
+    "clean": "rm -rf dist server.js",
+    "lint": "tsc --noEmit",
+    "test:ui": "node tests/ui-regressions.mjs",
+    "test:connections": "node --import tsx --test tests/connections.test.ts tests/automation-save.test.ts tests/manual-reply.test.ts tests/inbox-identity.test.ts tests/contact-profile-reply.test.ts tests/instagram-profile-photo.test.ts tests/instagram-account-avatar.test.ts tests/inbox-recovery.test.ts tests/inbox-read-relay.test.mjs tests/smart-memory.test.ts tests/catalog-runtime.test.ts tests/catalog-preview.test.ts tests/catalog-state.test.ts tests/catalog-styles.test.ts tests/instagram-reconnect.test.ts tests/instagram-account-api.test.ts tests/api-esm.test.mjs tests/sheets-recovery.test.ts tests/sheets-toggle.test.tsx tests/catalog-recognition.test.ts tests/image-vision.test.ts tests/catalog-concise-reply.test.ts tests/catalog-proactive.test.ts tests/sales-presentation.test.ts",
+    "test:dm": "node --test tests/dm-runtime.test.mjs",
+    "test:queue": "node --import tsx --test tests/webhook-queue.test.ts tests/dm-turns.test.ts",
+    "test:security": "node --import tsx --test tests/guest-store-auth.test.mjs",
+    "test:support": "node --test tests/support-security.test.mjs",
+    "test:customer-data": "node --import tsx --test tests/customer-data.test.ts tests/customer-data-capture.test.mjs tests/customer-facts.test.ts",
+    "test:automations": "node --import tsx --test tests/automation-delivery.test.mjs tests/instagram-subscription.test.mjs tests/instagram-accounts.test.mjs tests/customer-sheets.test.mjs tests/inbox-delivery.test.mjs tests/inbox-automated-followup.test.mjs tests/instagram-interactive-buttons.test.mjs tests/instagram-dm-followup.test.mjs tests/prompt-structure.test.mjs",
+    "test:billing": "node --import tsx --test tests/billing.test.ts tests/plan-sync.test.ts",
+    "test:invoices": "node --import tsx --test tests/invoice.test.ts",
+    "test:lifecycle": "node --import tsx --test tests/customer-lifecycle.test.ts tests/mail-preferences.test.ts",
+    "test:dashboard": "node --test tests/dashboard-truth.test.mjs",
+    "test:visual": "node --test tests/visual-audit.test.mjs",
+    "test:admin": "node --import tsx --test tests/admin-access.test.ts tests/admin-unlimited.test.ts tests/human-handoff.test.ts tests/admin-tools.test.ts tests/admin-ai-allowance.test.ts tests/automation-pause.test.ts tests/campaign-worker.test.mjs",
+    "test:instagram-token-errors": "node --import tsx --test tests/instagram-api-error.test.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.57.4",
+    "@tailwindcss/vite": "^4.1.14",
+    "@vitejs/plugin-react": "^5.0.4",
+    "dotenv": "^17.2.3",
+    "express": "^4.21.2",
+    "lucide-react": "^0.546.0",
+    "motion": "^12.23.24",
+    "react": "^19.0.1",
+    "react-dom": "^19.0.1",
+    "undici": "^8.10.0",
+    "vite": "^6.2.3"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/node": "^22.14.0",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.5",
+    "autoprefixer": "^10.4.21",
+    "esbuild": "^0.25.0",
+    "tailwindcss": "^4.1.14",
+    "tsx": "^4.21.0",
+    "typescript": "~5.8.2"
+  }
+}
