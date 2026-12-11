@@ -28,7 +28,7 @@ test('Sheets outage retains pending information and logs the error; next convers
 
 test('Google OAuth credentials are only in backend private storage',async()=>{
  const api=await fs.readFile(new URL('../api/google-sheets.ts',import.meta.url),'utf8');
- const sql=await fs.readFile(new URL('../supabase/migrations/20261013_google_oauth_private_table.sql',import.meta.url),'utf8');
+ const sql=await fs.readFile(new URL('../supabase/migrations/20261013000003_google_oauth_private_table.sql',import.meta.url),'utf8');
  assert.match(api,/autoreply_google_connections_secure/);
  assert.match(api,/privateCredentialsHeaders/);
  assert.doesNotMatch(api,/collection=eq\.google_sheets_connections/);

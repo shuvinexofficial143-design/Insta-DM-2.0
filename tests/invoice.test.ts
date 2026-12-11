@@ -34,8 +34,8 @@ test('invoices are owner-verified, server-generated and never issued on pending 
  assert.match(svc,/order\.environment!=='production'/);
  assert.match(svc,/order\.cf_payment_id/);
  assert.match(svc,/billing-invoice\//);
- assert.match(source('supabase/migrations/20261013_paid_order_invoices.sql'),/enable row level security/);
- assert.match(source('supabase/migrations/20261013_paid_order_invoices.sql'),/revoke all on public\.autoreply_billing_invoices from public,anon,authenticated/);
+ assert.match(source('supabase/migrations/20261013000004_paid_order_invoices.sql'),/enable row level security/);
+ assert.match(source('supabase/migrations/20261013000004_paid_order_invoices.sql'),/revoke all on public\.autoreply_billing_invoices from public,anon,authenticated/);
 });
 test('invoice appears below billing history and email is optional',()=>{
  const p=source('src/components/Billing/BillingUsagePage.tsx');

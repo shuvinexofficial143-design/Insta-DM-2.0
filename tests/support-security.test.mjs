@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 const read = p => readFileSync(new URL('../'+p, import.meta.url),'utf8');
 const api=read('src/server/support.ts');
-const sql=read('supabase/migrations/20261012_customer_support_tickets.sql');
+const sql=read('supabase/migrations/20261012000002_customer_support_tickets.sql');
 const ui=read('src/components/Support/SupportDesk.tsx');
 const help=read('src/components/Support/SupportPage.tsx');
 const billing=read('src/components/Billing/BillingUsagePage.tsx');
@@ -49,7 +49,7 @@ test('support reuses the existing workspace-data Vercel function',()=>{
 
 test('private screenshots enforce ticket access and binary type validation',()=>{
   const source=read('src/server/support.ts');
-  const migration=read('supabase/migrations/20261013_private_support_attachments.sql');
+  const migration=read('supabase/migrations/20261013000005_private_support_attachments.sql');
   assert.match(source,/action==='attachment-upload'/);
   assert.match(source,/getTicket\(ticketId,user\.id,admin\)/);
   assert.match(source,/imageType==='image\/png'&&isPng/);
@@ -71,7 +71,7 @@ test('optional alerts never include message contents or payment information',()=
 
 test('Cashfree refund is admin-only, approved, full-amount and idempotent',()=>{
  const src=read('src/server/support.ts');
- const migration=read('supabase/migrations/20261013_support_refunds.sql');
+ const migration=read('supabase/migrations/20261013000006_support_refunds.sql');
  assert.match(src,/action==='admin-refund'/);
  assert.match(src,/verifiedAdmin\(req,user\.id\)/);
  assert.match(src,/ticket\.status!=='approved'/);
