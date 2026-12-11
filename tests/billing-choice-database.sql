@@ -41,7 +41,7 @@ do $$
 declare owner text; o jsonb; entitlement jsonb; id text; standard_used int; ai_used int; expected_standard int; expected_ai int;
  contact jsonb:='{"name":"Bonus Test","email":"test@example.invalid","phone":"9876543210"}'::jsonb;
 begin
- for standard_used,ai_used,expected_standard,expected_ai in values (0,0,1500,1500),(300,500,1200,1000),(1500,1500,0,0) loop
+ for standard_used,ai_used,expected_standard,expected_ai in values (0,0,300,150),(100,50,200,100),(300,150,0,0) loop
    owner:='bonus_test_'||gen_random_uuid()::text; id:='ar_p_'||gen_random_uuid()::text;
    insert into public.autoreply_usage_monthly(user_id,month_key,total_messages,ai_replies)
    values(owner,to_char(now() at time zone 'utc','YYYY-MM'),standard_used+ai_used,ai_used);

@@ -118,7 +118,7 @@ try {
     assert.ok(cachedHtml.includes('src="data:image/jpeg;base64,/9j/4AECAw=="'),'real cached thumbnails render in Inbox and Leads without a CDN request');checks++;
   }
   for (const [route,heading] of [
-    ['/','Turn DMs into orders.'],['/help','Help Center'],['/help/faq','Frequently Asked Questions'],
+    ['/','Instagram DMs Pe Sales, Ab Automatic.'],['/help','Help Center'],['/help/faq','Frequently Asked Questions'],
     ['/help/billing','Billing &amp; Payment Help'],['/about','About'],['/privacy','Privacy Policy'],['/terms','Terms of Service'],
   ]) {
     window.location.pathname=route;globalThis.__uiFixture=fixture();
