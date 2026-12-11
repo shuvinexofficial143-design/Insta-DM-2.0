@@ -21,7 +21,7 @@ export const InvoiceCenter:React.FC=()=>{
    if(!response.ok){const e=await response.json().catch(()=>null);throw new Error(e?.error||'Unable to generate this invoice.');}
    const blob=await response.blob();
    if(blob.type!=='application/pdf' || blob.size<150)throw new Error('Could not verify the invoice PDF.');
-   const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='AutoReplies-'+invoice.invoiceNumber+'.pdf';
+   const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='ReplyCart-'+invoice.invoiceNumber+'.pdf';
    document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
    setMessage('Invoice '+invoice.invoiceNumber+' downloaded successfully.');
   }catch(e:any){setError(e.message)}finally{setBusy('')}

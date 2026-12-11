@@ -3,8 +3,8 @@ import { authenticatedUser, authenticatedWorkspace, cleanEnvironment, normalizeA
 import { createInstagramOAuthState, type InstagramReconnectTarget } from '../../src/server/instagramOAuthState.js';
 import { isConfiguredAdmin, synchronizeAdminPolicy } from '../../src/server/adminPolicy.js';
 
-const PROD_ORIGIN = normalizeAppUrl(process.env.APP_URL || 'https://autoreplys.vercel.app');
-const PROD_HOST = (() => { try { return new URL(PROD_ORIGIN).host.toLowerCase(); } catch { return 'autoreplys.vercel.app'; } })();
+const PROD_ORIGIN = normalizeAppUrl(process.env.APP_URL || 'https://insta-dm-2-0.vercel.app');
+const PROD_HOST = (() => { try { return new URL(PROD_ORIGIN).host.toLowerCase(); } catch { return 'insta-dm-2-0.vercel.app'; } })();
 const GUEST_COOKIE = 'autoreply_guest_workspace';
 
 function cleanEnv(name: string): string {

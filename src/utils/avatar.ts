@@ -1,5 +1,5 @@
 /**
- * Utility functions for consistent avatar resolution across AutoReply.io
+ * Utility functions for consistent avatar resolution across ReplyCart
  */
 
 export interface AvatarResolvable {

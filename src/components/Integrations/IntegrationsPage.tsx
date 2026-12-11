@@ -12,7 +12,7 @@ export const IntegrationsPage: React.FC = () => {
         <header>
           <p className="text-xs font-bold uppercase tracking-[.16em] text-indigo-600">Connections</p>
           <h1 className="mt-1 text-2xl font-bold text-slate-950 sm:text-3xl">Integrations</h1>
-          <p className="mt-1 text-sm text-slate-500">Manage external services connected to your AutoReply workspace.</p>
+          <p className="mt-1 text-sm text-slate-500">Manage external services connected to your ReplyCart workspace.</p>
         </header>
 
         <section className="grid gap-4 md:grid-cols-2">
@@ -33,7 +33,7 @@ export const IntegrationsPage: React.FC = () => {
         <section className="rounded-2xl border border-indigo-100 bg-indigo-50/70 p-5">
           <div className="flex items-start gap-3">
             <ShieldCheck className="mt-0.5 h-5 w-5 text-indigo-600" />
-            <div><h2 className="text-sm font-bold text-slate-900">Connection security</h2><p className="mt-1 text-xs leading-5 text-slate-600">OAuth tokens stay server-side. AutoReply never asks you to type your Instagram password into the product.</p></div>
+            <div><h2 className="text-sm font-bold text-slate-900">Connection security</h2><p className="mt-1 text-xs leading-5 text-slate-600">OAuth tokens stay server-side. ReplyCart never asks you to type your Instagram password into the product.</p></div>
           </div>
         </section>
       </div>

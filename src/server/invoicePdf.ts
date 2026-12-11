@@ -24,9 +24,8 @@ function formatDate(value:string){
   return Number.isFinite(d.getTime())?d.toLocaleDateString('en-GB',{timeZone:'UTC',day:'2-digit',month:'short',year:'numeric'}):'Not available';
 }
 function addressForPdf(value:string){
-  if(value.includes('ग्राम बघेरा'))return 'Gram Baghera, Tehsil Tarana, District Ujjain, Madhya Pradesh, India';
   const str=plain(value,110);
-  return str||'Billing address available from support';
+  return str||'Billing details available from support@replycart.in';
 }
 /** Small server-generated vector PDF, no fonts fetched at runtime, no external asset URLs. */
 export function generateInvoicePdf(invoice:PaidInvoice):Buffer{
@@ -41,9 +40,9 @@ export function generateInvoicePdf(invoice:PaidInvoice):Buffer{
   }
   function rule(y:number){box(46,y,503,1,'e2e8f0')}
   box(0,740,595,102,'fff7ed');
-  box(46,765,43,43,'c2410c');text(55,781,'AR',19,true,'ffffff');
-  text(101,790,plain(business.legalName,54)||'Auto Replies',22,true,'0f172a');
-  text(101,770,'INSTAGRAM AUTOMATION',9,false,'9a3412');
+  box(46,765,43,43,'c2410c');text(53,781,'RC',19,true,'ffffff');
+  text(101,790,plain(business.legalName,54)||'ReplyCart',22,true,'0f172a');
+  text(101,770,'INSTAGRAM D2C AUTOMATION',9,false,'9a3412');
   text(46,710,'PAYMENT INVOICE',25,true,'0f172a');
   text(46,689,'Verified one-time plan purchase / payment receipt',10,false,'64748b');
   text(395,708,number,12,true,'c2410c');
@@ -84,7 +83,7 @@ export function generateInvoicePdf(invoice:PaidInvoice):Buffer{
   text(46,148,'This invoice confirms a successful payment, not automatic future renewal.',9,false,'64748b');
   text(46,132,'Payments and refunds are governed by the published billing terms.',9,false,'64748b');
   text(46,104,'Support: '+plain(business.email,75),9,false,'475569');
-  text(46,72,'Auto Replies  |  Securely issued for '+number,9,false,'94a3b8');
+  text(46,72,'ReplyCart  |  Securely issued for '+number,9,false,'94a3b8');
 
   const stream=commands.join('\n')+'\n';
   const objects=[
@@ -95,7 +94,7 @@ export function generateInvoicePdf(invoice:PaidInvoice):Buffer{
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>',
     '<< /Length '+Buffer.byteLength(stream,'utf8')+' >>\nstream\n'+stream+'endstream'
   ];
-  let pdf='%PDF-1.4\n%AutoReplies\n';const positions=[0];
+  let pdf='%PDF-1.4\n%ReplyCart\n';const positions=[0];
   for(let i=0;i<objects.length;i++){
     positions.push(Buffer.byteLength(pdf,'utf8'));
     pdf+=(i+1)+' 0 obj\n'+objects[i]+'\nendobj\n';

@@ -39,7 +39,7 @@ function Messages({messages}:{messages:SupportMessage[]}){
     {!messages.length&&<p className="text-sm text-slate-500">No messages yet.</p>}
     {messages.map(m=><div key={m.id} className={'flex '+(m.sender_role==='customer'?'justify-end':'justify-start')}>
       <div className={'max-w-[90%] rounded-2xl px-4 py-3 text-sm leading-6 sm:max-w-[82%] '+(m.sender_role==='customer'?'bg-indigo-600 text-white':'border border-slate-200 bg-white text-slate-800')}>
-        <p className="mb-1 text-xs font-semibold opacity-80">{m.sender_role==='support'?'Auto Replies Support':'Customer'}</p>
+        <p className="mb-1 text-xs font-semibold opacity-80">{m.sender_role==='support'?'ReplyCart Support':'Customer'}</p>
         <p className="whitespace-pre-wrap break-words">{m.body}</p>
         <small className="mt-2 block text-[11px] opacity-70">{fmt(m.created_at)}</small>
       </div>

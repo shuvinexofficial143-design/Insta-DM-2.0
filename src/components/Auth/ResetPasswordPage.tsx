@@ -39,7 +39,7 @@ export const ResetPasswordPage: React.FC = () => {
       <section className="auth-recovery-card w-full max-w-md rounded-3xl border border-slate-200 bg-white p-7 sm:p-9">
         <span className="auth-recovery-icon mx-auto flex h-12 w-12 items-center justify-center rounded-2xl"><KeyRound className="h-5 w-5" /></span>
         <h1 className="mt-5 text-center text-2xl font-bold text-slate-950">{done ? 'Password updated' : 'Set a new password'}</h1>
-        <p className="mt-2 text-center text-sm leading-6 text-slate-500">{done ? 'Your account password has been changed successfully.' : 'Choose a new password for your Auto Replies account.'}</p>
+        <p className="mt-2 text-center text-sm leading-6 text-slate-500">{done ? 'Your account password has been changed successfully.' : 'Choose a new password for your ReplyCart account.'}</p>
 
         {done ? (
           <div className="mt-6">

@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { normalizeAppUrl, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, authenticatedUser, authenticatedWorkspace, cleanEnvironment, upstreamFetch, UpstreamError } from '../src/server/supabaseConfig.js';
 
 const env = (key: string) => cleanEnvironment(process.env[key]);
-const site = () => normalizeAppUrl(env('APP_URL') || 'https://autoreplys.vercel.app');
+const site = () => normalizeAppUrl(env('APP_URL') || 'https://insta-dm-2-0.vercel.app');
 const redirectUri = () => normalizeAppUrl(env('GOOGLE_SHEETS_REDIRECT_URI') || site() + '/api/google-sheets/callback');
 const secret = () => env('GOOGLE_SHEETS_STATE_SECRET') || env('AUTH_SESSION_SECRET') || env('INSTAGRAM_APP_SECRET');
 const sign = (value: string) => crypto.createHmac('sha256', secret()).update(value).digest('hex');
@@ -203,7 +203,7 @@ export async function legacyGoogleSheetsHandler(req: any, res: any) {
     }
     if (action === 'append-lead' && !bound.spreadsheet_id) return res.status(409).json({ ok: false, error: 'Create a Google Sheet first.' });
     if (action === 'create-sheet') {
-      const cfg=await ensureAutomationSheet(user.id,token,automationId,String(req.body?.title || 'AutoReply AI Leads').trim(),req.body?.fields);
+      const cfg=await ensureAutomationSheet(user.id,token,automationId,String(req.body?.title || 'ReplyCart AI Leads').trim(),req.body?.fields);
       if(!cfg)return res.status(409).json({ok:false,error:'Connect your Google account first.'});
       return res.status(200).json({ok:true,spreadsheetId:cfg.spreadsheet_id,spreadsheetUrl:cfg.spreadsheet_url,sheetName:cfg.sheet_name,fields:cfg.fields});
     }

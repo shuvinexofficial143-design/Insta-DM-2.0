@@ -392,7 +392,7 @@ export const AnalyticsPage: React.FC = () => {
 
   const exportCsv = () => {
     const rows = [
-      ['Auto Replies analytics'],
+      ['ReplyCart analytics'],
       ['Period', range.start.toLocaleDateString(), range.end.toLocaleDateString()],
       [],
       ['Metric', 'Value'],
@@ -415,7 +415,7 @@ export const AnalyticsPage: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = 'autoreplies-analytics-' + toDateInput(range.start) + '-to-' + toDateInput(range.end) + '.csv';
+    anchor.download = 'replycart-analytics-' + toDateInput(range.start) + '-to-' + toDateInput(range.end) + '.csv';
     anchor.click();
     URL.revokeObjectURL(url);
   };
@@ -801,7 +801,7 @@ export const AnalyticsPage: React.FC = () => {
             <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
             <div>
               <p className="text-sm font-bold text-slate-800">Analytics uses your workspace data only</p>
-              <p className="mt-1 text-xs leading-5 text-slate-500">Message, lead and automation metrics update from the data already recorded by Auto Replies. No demo numbers are added to this page.</p>
+              <p className="mt-1 text-xs leading-5 text-slate-500">Message, lead and automation metrics update from the data already recorded by ReplyCart. No demo numbers are added to this page.</p>
             </div>
           </div>
           <span className="shrink-0 text-xs font-semibold text-slate-400">Selected: {dateLabel}</span>

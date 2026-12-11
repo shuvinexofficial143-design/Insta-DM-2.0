@@ -66,7 +66,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
 
             <div className="space-y-2">
               <h2 className="text-2xl font-bold text-slate-950 tracking-tight">
-                Auto Replies Dashboard
+                ReplyCart Dashboard
               </h2>
               <p className="text-sm font-semibold text-slate-600">
                 A rendering issue was detected. Click reload to refresh the dashboard instantly.

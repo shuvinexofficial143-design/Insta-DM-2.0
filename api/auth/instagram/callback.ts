@@ -2,8 +2,8 @@ import { typedFetch as httpFetch } from '../../../src/server/typedFetch.js';
 import { normalizeAppUrl, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from '../../../src/server/supabaseConfig.js';
 import { verifyInstagramOAuthState } from '../../../src/server/instagramOAuthState.js';
 
-const PROD_ORIGIN = normalizeAppUrl(process.env.APP_URL || 'https://autoreplys.vercel.app');
-const PROD_HOST = (() => { try { return new URL(PROD_ORIGIN).host.toLowerCase(); } catch { return 'autoreplys.vercel.app'; } })();
+const PROD_ORIGIN = normalizeAppUrl(process.env.APP_URL || 'https://insta-dm-2-0.vercel.app');
+const PROD_HOST = (() => { try { return new URL(PROD_ORIGIN).host.toLowerCase(); } catch { return 'insta-dm-2-0.vercel.app'; } })();
 
 const META_APP_ID = String(process.env.INSTAGRAM_APP_ID || '').trim();
 const META_APP_SECRET = String(process.env.INSTAGRAM_APP_SECRET || '').trim();
@@ -387,7 +387,7 @@ export default async function handler(req: any, res: any) {
       <p style="margin:6px 0 0;color:#64748b;font-size:14px;font-weight:600">${safeFollowers} followers</p>
       <div style="height:1px;background:#e2e8f0;margin:24px 0"></div>
       <h2 style="margin:0;color:#172554;font-size:17px;font-weight:750">Instagram connected successfully</h2>
-      <p style="margin:8px auto 0;max-width:330px;color:#64748b;line-height:1.55;font-size:13px">Your account is securely connected to AutoReply and ready for automation.</p>
+      <p style="margin:8px auto 0;max-width:330px;color:#64748b;line-height:1.55;font-size:13px">Your account is securely connected to ReplyCart and ready for automation.</p>
       <div style="margin-top:22px;padding:12px 14px;border:1px solid #dbeafe;border-radius:14px;background:#F7FAFF;color:#475569;font-size:12px;font-weight:600">Returning to your dashboard…</div>
     </div>
   </main>

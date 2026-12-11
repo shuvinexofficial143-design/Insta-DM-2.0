@@ -443,7 +443,7 @@ export const CheckoutPage: React.FC = () => {
           <span>
             <MessageCircle size={19} />
           </span>
-          Auto Replies
+          ReplyCart
         </a>
         <span className="ar-secure">
           <LockKeyhole size={13} />
@@ -465,7 +465,7 @@ export const CheckoutPage: React.FC = () => {
         </ol>
         <div className="ar-checkout-title">
           <span className="ar-eyebrow">
-            {stage === "result" ? "YOUR SUBSCRIPTION" : "AUTO REPLIES CHECKOUT"}
+            {stage === "result" ? "YOUR SUBSCRIPTION" : "REPLYCART CHECKOUT"}
           </span>
           <h1>{heading}</h1>
           <p>
@@ -515,11 +515,11 @@ export const CheckoutPage: React.FC = () => {
               <span>/ {days} days</span>
             </div>
             <p className="ar-note">
-              {plan.name === "Starter"
-                ? "Everything you need to build your first customer journeys."
-                : plan.name === "Pro"
-                  ? "Room to grow your conversations with smarter automation."
-                  : "Greater capacity for a growing team and multiple accounts."}
+              {plan.id === "starter"
+                ? "For Instagram shops, boutiques & coaches starting automated DMs and comments."
+                : plan.id === "pro"
+                  ? "Full D2C AI Sales: Product Catalog, Image Vision, Smart Memory, Auto Follow-ups & Sheets Sync."
+                  : "High-volume D2C scale with maximum DM limits, multi-account access and priority support."}
             </p>
             <ul className="ar-features">
               {features.map((f) => (
@@ -723,7 +723,7 @@ export const CheckoutPage: React.FC = () => {
               method
             }
             amount={amount}
-            merchant={cfg?.business?.legalName || "Auto Replies"}
+            merchant={cfg?.business?.legalName || "ReplyCart"}
             lastAttempt={order?.lastAttempt}
           />
         ) : (

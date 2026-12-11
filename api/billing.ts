@@ -172,7 +172,7 @@ export default async function handler(req: any, res: any) {
       const bytes=generateInvoicePdf(invoice);
       res.setHeader('Content-Type','application/pdf');
       res.setHeader('Cache-Control','private, no-store');
-      res.setHeader('Content-Disposition','attachment; filename="AutoReplies-'+invoiceLabel(invoice)+'.pdf"');
+      res.setHeader('Content-Disposition','attachment; filename="ReplyCart-'+invoiceLabel(invoice)+'.pdf"');
       res.setHeader('Content-Length',String(bytes.length));
       return res.status(200).end(bytes);
     }

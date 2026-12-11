@@ -2,7 +2,7 @@ import React from 'react';
 import { Image as ImageIcon, Truck, PackageCheck, Sparkles } from 'lucide-react';
 
 /**
- * Customer-facing, ChatGPT-style product presentation inside the Auto Replys app.
+ * Customer-facing, ChatGPT-style product presentation inside the ReplyCart app.
  * This component renders verified catalog data only. It does not generate prices,
  * invent product images, or imply that Instagram supports arbitrary HTML cards.
  */

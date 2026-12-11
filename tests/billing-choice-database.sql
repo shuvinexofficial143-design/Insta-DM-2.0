@@ -27,10 +27,10 @@ begin
  end;
  assert rejected,'A new order with obsolete choice must be rejected';
  o:=public.autoreply_reserve_billing_checkout(business_id,business,owner,'business','production',contact);
- assert (o->>'amount_inr')::int=1299,'Newest plan and price';
- o:=public.autoreply_confirm_billing_order(pro_id,'990101',599,'INR','production');
+ assert (o->>'amount_inr')::int=4999,'Newest plan and price';
+ o:=public.autoreply_confirm_billing_order(pro_id,'990101',2999,'INR','production');
  assert o->>'activation_status'='review','Late older payment recorded without activating';
- o:=public.autoreply_confirm_billing_order(business_id,'990102',1299,'INR','production');
+ o:=public.autoreply_confirm_billing_order(business_id,'990102',4999,'INR','production');
  assert o->>'status'='paid' and o->>'activation_status'='active','Latest verified payment activates';
  assert (select count(*)=0 from public.autoreply_billing_orders where owner_user_id=owner and status<>'paid' and checkout_state='active'),'No old pending checkout after success';
  assert not has_function_privilege('anon','public.autoreply_choose_billing_plan(text,text,text,uuid)','execute'),'No anonymous selection';
@@ -46,7 +46,7 @@ begin
    insert into public.autoreply_usage_monthly(user_id,month_key,total_messages,ai_replies)
    values(owner,to_char(now() at time zone 'utc','YYYY-MM'),standard_used+ai_used,ai_used);
    o:=public.autoreply_reserve_billing_checkout(id,gen_random_uuid(),owner,'pro','production',contact);
-   o:=public.autoreply_confirm_billing_order(id,'991'||standard_used::text,599,'INR','production');
+   o:=public.autoreply_confirm_billing_order(id,'991'||standard_used::text,2999,'INR','production');
    entitlement:=public.autoreply_billing_entitlement(owner);
    assert (entitlement->>'freeBonusMessages')::int=expected_standard,'Only unused Standard Free credits are added';
    assert (entitlement->>'freeBonusAi')::int=expected_ai,'Only unused AI Free credits are added';

@@ -4,7 +4,7 @@ type BrandMarkProps = { size?: number; className?: string };
 export const BrandMark = ({ size = 36, className = '' }: BrandMarkProps) => (
   <img
     className={`brand-mark ${className}`.trim()}
-    src="/auto-replys-brand.svg?v=2"
+    src="/replycart-brand.svg?v=1"
     width={size}
     height={size}
     alt=""

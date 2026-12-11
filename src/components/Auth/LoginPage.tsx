@@ -164,22 +164,22 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess }) => {
   return (
     <div className="auth-premium-page">
       <div className="auth-premium-layout">
-        <aside className="auth-premium-story" aria-label="About Auto Replys">
-          <a href="/" className="auth-story-brand"><BrandMark size={40} />Auto Replys</a>
+        <aside className="auth-premium-story" aria-label="About ReplyCart">
+          <a href="/" className="auth-story-brand"><BrandMark size={40} />ReplyCart</a>
           <div className="auth-story-content">
-            <span className="auth-story-eyebrow">YOUR INSTAGRAM WORKSPACE</span>
-            <h2>More conversations.<br /><em>Less busywork.</em></h2>
-            <p>Connect your Instagram account, create helpful automations and keep customer conversations organized.</p>
-            <ul aria-label="What you can do with Auto Replys">
-              <li><CheckCircle2 aria-hidden="true" /> Reply to DMs and comments</li>
-              <li><CheckCircle2 aria-hidden="true" /> Review conversations in your Inbox</li>
-              <li><CheckCircle2 aria-hidden="true" /> Stay in control of every automation</li>
+            <span className="auth-story-eyebrow">AI SALES AGENT FOR D2C</span>
+            <h2>Turn Instagram DMs<br /><em>into daily orders.</em></h2>
+            <p>Connect Instagram, load your Product Catalog, enable Image Vision and Smart Customer Memory, and automate follow-ups effortlessly.</p>
+            <ul aria-label="What you can do with ReplyCart">
+              <li><CheckCircle2 aria-hidden="true" /> Match products with Image Vision &amp; Catalog</li>
+              <li><CheckCircle2 aria-hidden="true" /> Remember buyers with Smart Customer Memory</li>
+              <li><CheckCircle2 aria-hidden="true" /> Automate Follow-ups &amp; Google Sheets Sync</li>
             </ul>
           </div>
           <p className="auth-story-footnote">Secure sign-in · Connect via Meta · You control your replies</p>
         </aside>
         <main className="auth-premium-main">
-          <a href="/" className="auth-mobile-brand" aria-label="Auto Replys home"><BrandMark size={40} />Auto Replys</a>
+          <a href="/" className="auth-mobile-brand" aria-label="ReplyCart home"><BrandMark size={40} />ReplyCart</a>
           <a href="/" className="auth-premium-back">← Back to home</a>
           <div className="auth-premium-card">
         <div className="auth-premium-tabs grid grid-cols-2 gap-1 p-1.5 rounded-2xl mb-7" role="group" aria-label="Sign in or create account">

@@ -6,7 +6,7 @@ import { authenticatedWorkspace } from './supabaseConfig.js';
 const SUPABASE_URL = String(
   process.env.SUPABASE_URL ||
   process.env.VITE_SUPABASE_URL ||
-  'https://dwgxmmftybxwpurgsxkx.supabase.co'
+  'https://ukijwmwhplrieocqwtlt.supabase.co'
 ).replace(/\/+$/, '');
 
 

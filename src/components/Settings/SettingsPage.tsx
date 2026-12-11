@@ -93,7 +93,7 @@ export const SettingsPage: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `autoreply-workspace-${new Date().toISOString().slice(0, 10)}.json`;
+    link.download = `replycart-workspace-${new Date().toISOString().slice(0, 10)}.json`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -102,7 +102,7 @@ export const SettingsPage: React.FC = () => {
   };
 
   const handleLogout = async () => {
-    if (!window.confirm('Sign out of Auto Replies?')) return;
+    if (!window.confirm('Sign out of ReplyCart?')) return;
     setIsLoggingOut(true);
     try {
       await logout();
@@ -113,7 +113,7 @@ export const SettingsPage: React.FC = () => {
 
   const handleDisconnect = async () => {
     if (!instagramAccount) return;
-    if (!window.confirm(`Disconnect @${instagramAccount.username} from Auto Replies? Active Instagram automations may stop working until an account is connected again.`)) return;
+    if (!window.confirm(`Disconnect @${instagramAccount.username} from ReplyCart? Active Instagram automations may stop working until an account is connected again.`)) return;
     setIsDisconnecting(true); setDisconnectError('');
     try {
       await disconnectChannel();
@@ -166,7 +166,7 @@ export const SettingsPage: React.FC = () => {
         <div className="flex items-center justify-between gap-3 border-b border-slate-100 p-5 sm:p-6">
           <div>
             <h2 className="text-lg font-bold text-slate-950">Account</h2>
-            <p className="mt-1 text-sm text-slate-500">Your signed-in Auto Replies account.</p>
+            <p className="mt-1 text-sm text-slate-500">Your signed-in ReplyCart account.</p>
           </div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-700">
             <ShieldCheck className="h-4 w-4" /> Secure session
@@ -344,7 +344,7 @@ export const SettingsPage: React.FC = () => {
           <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
             <div>
               <h3 className="text-base font-bold text-slate-900">Disconnect Instagram</h3>
-              <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-500">Remove @{instagramAccount.username} from Auto Replys. Use Connect Instagram to connect it or another account again.</p>
+              <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-500">Remove @{instagramAccount.username} from ReplyCart. Use Connect Instagram to connect it or another account again.</p>
             </div>
             <button
               type="button"

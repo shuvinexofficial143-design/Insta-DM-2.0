@@ -166,7 +166,7 @@ export const ConnectChannelModal: React.FC = () => {
             </p>
           </div>
 
-          {user.email && <p className="mt-3 break-all text-center text-xs text-slate-500">Auto Replys login: {user.email}</p>}
+          {user.email && <p className="mt-3 break-all text-center text-xs text-slate-500">ReplyCart login: {user.email}</p>}
           {instagramConnectMode==='reconnect'&&<button type="button" disabled={isLaunching} onClick={()=>startInstagramConnection('connect')} className="mx-auto mt-3 block rounded-lg px-3 py-2 text-sm font-semibold text-indigo-700 underline underline-offset-4 disabled:opacity-50">Connect a different account</button>}
 
           {connectedAccount ? (
@@ -187,7 +187,7 @@ export const ConnectChannelModal: React.FC = () => {
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-violet-600 shadow-sm ring-1 ring-indigo-100"><ShieldCheck className="h-5 w-5" /></div>
                   <div className="min-w-0">
                     <h3 className="text-[14px] font-bold text-slate-900">Secure connection through Meta</h3>
-                    <p className="mt-1 text-xs font-medium leading-[18px] text-slate-600 sm:text-[13px]">{reconnectTarget ? `Sign in as @${reconnectTarget.username}. If Instagram shows another profile, switch accounts there before continuing. Your saved conversations and automations stay in this workspace.` : 'You’ll continue to Instagram/Meta authorization and choose the account to connect. Your Instagram password is not entered or stored on AutoReply.'}</p>
+                    <p className="mt-1 text-xs font-medium leading-[18px] text-slate-600 sm:text-[13px]">{reconnectTarget ? `Sign in as @${reconnectTarget.username}. If Instagram shows another profile, switch accounts there before continuing. Your saved conversations and automations stay in this workspace.` : 'You’ll continue to Instagram/Meta authorization and choose the account to connect. Your Instagram password is not entered or stored on ReplyCart.'}</p>
                   </div>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1.5 text-xs font-semibold text-slate-600 sm:text-xs">

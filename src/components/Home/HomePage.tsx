@@ -197,7 +197,7 @@ export const HomePage: React.FC = () => {
                   <div className="flex flex-wrap items-center gap-2"><h2 className="text-sm font-bold text-slate-950">Instagram Account</h2><span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-500">Not Connected</span></div>
                   <p className="mt-1 text-xs font-semibold text-slate-700">No Instagram account connected</p>
                   <p className="mt-1 max-w-xl text-xs leading-4 text-slate-500 sm:text-xs">Connect your Instagram account to enable automatic DM & comment replies and start growing your audience.</p>
-                  <div className="mt-2 hidden flex-wrap gap-x-3 gap-y-1 text-xs font-medium text-slate-500 sm:flex"><span>✓ Auto reply to DMs</span><span>✓ Reply to comments</span><span>✓ Capture leads</span><span>✓ 24/7 automation</span></div>
+                  <div className="mt-2 hidden flex-wrap gap-x-3 gap-y-1 text-xs font-medium text-slate-500 sm:flex"><span>✓ AI sales replies</span><span>✓ Reply to comments</span><span>✓ Capture leads</span><span>✓ 24/7 automation</span></div>
                 </div>
               </div>
               <button onClick={() => startInstagramConnection('connect')} className="inline-flex h-10 shrink-0 items-center justify-center gap-2 self-start rounded-xl px-4 text-xs font-bold text-white shadow-md transition hover:-translate-y-px hover:brightness-105 sm:self-auto" style={{backgroundImage:'linear-gradient(100deg,#FA7E1E 0%,#D62976 48%,#962FBF 100%)'}}><Instagram className="h-4 w-4" />Connect Instagram <ArrowRight className="h-3.5 w-3.5" /></button>
@@ -262,7 +262,7 @@ export const HomePage: React.FC = () => {
           </section>
         </div>
 
-        <footer className="pb-2 pt-1 text-center text-xs font-medium text-slate-400">© {new Date().getFullYear()} Auto Replies</footer>
+        <footer className="pb-2 pt-1 text-center text-xs font-medium text-slate-400">© {new Date().getFullYear()} ReplyCart</footer>
       </div>
     </div>
   );

@@ -65,7 +65,7 @@ const deleteDoc = async (..._args: any[]): Promise<void> => {};
 const query = (...args: any[]): any => args[0];
 const where = (..._args: any[]): any => ({});
 
-const serverSupabaseUrl = 'https://dwgxmmftybxwpurgsxkx.supabase.co';
+const serverSupabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || 'https://ukijwmwhplrieocqwtlt.supabase.co';
 const serverSupabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 const serverSupabase = serverSupabaseServiceKey
   ? createSupabaseClient(serverSupabaseUrl, serverSupabaseServiceKey, {
@@ -151,7 +151,7 @@ async function startServer() {
       '',
     redirect_uri:
       process.env.REDIRECT_URI ||
-      `${process.env.APP_URL || (process.env.VERCEL ? 'https://autoreplys.vercel.app' : 'http://localhost:3000')}/api/auth/instagram/callback`,
+      `${process.env.APP_URL || (process.env.VERCEL ? 'https://insta-dm-2-0.vercel.app' : 'http://localhost:3000')}/api/auth/instagram/callback`,
   };
 
   let connectedInstagramAccountMemory: InstagramAccount | null = null;
@@ -162,9 +162,9 @@ async function startServer() {
     const host = req.get('host') || 'localhost:3000';
     const proto = String(req.get('x-forwarded-proto') || (req.secure ? 'https' : 'http')).split(',')[0].trim();
 
-    // Production must always return to the live AutoReply deployment, never localhost.
-    if (host === 'autoreplys.vercel.app') {
-      return 'https://autoreplys.vercel.app/api/auth/instagram/callback';
+    // Production must always return to the live ReplyCart deployment, never localhost.
+    if (host === 'insta-dm-2-0.vercel.app') {
+      return 'https://insta-dm-2-0.vercel.app/api/auth/instagram/callback';
     }
 
     const autoRedirectUri = `${proto}://${host}/api/auth/instagram/callback`;
@@ -661,7 +661,7 @@ async function startServer() {
   app.get('/api/health', (req: Request, res: Response) => {
     res.json({
       status: 'ok',
-      service: 'AutoReply.io Instagram Automation API Engine',
+      service: 'ReplyCart Instagram Automation API Engine',
       version: '1.0.0',
       timestamp: new Date().toISOString(),
     });
@@ -1294,7 +1294,7 @@ async function startServer() {
           last_active_at: rootMsgTime || rootAutoTime || nowIso,
           role: 'admin',
           instagram: {
-            username: rootIgUser || 'nazhalijing',
+            username: rootIgUser || 'replycart_store',
             connected_at: rootIgConn || nowIso,
             status: rootIgStatus || 'active',
             followers_count: rootIgFollowers,
@@ -1764,7 +1764,7 @@ async function startServer() {
       <!DOCTYPE html>
       <html>
         <head>
-          <title>AutoReply.io - Instagram Connected</title>
+          <title>ReplyCart - Instagram Connected</title>
           <style>
             body { font-family: system-ui, -apple-system, sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; background: #f7f6fb; margin: 0; }
             .card { background: white; padding: 32px; border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.06); text-align: center; max-width: 440px; }
@@ -2797,7 +2797,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`AutoReply.io Express Backend Server running on http://0.0.0.0:${PORT}`);
+    console.log(`ReplyCart Express Backend Server running on http://0.0.0.0:${PORT}`);
     // Pre-warm RAM cache for instantaneous sub-second webhook responses
     primeCacheOnBoot()
       .then(() => console.log('🔥 [CACHE_WARMUP_SUCCESS] In-Memory Instagram Token & Automations pre-warmed!'))

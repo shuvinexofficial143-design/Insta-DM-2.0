@@ -19,7 +19,7 @@ export async function memoryBenchmarkReplies(options:{key:string;count:number;st
  const all=memoryBenchmarkSources(options.count),snapshot=memoryBenchmarkState(options.state,all),recent=all.slice(-12).map(s=>({id:s.id,role:s.direction==='out'?'assistant':'user',content:s.text}));
  const opening={id:all[0].id,role:'assistant',content:all[0].text};
  const beforeHistory=recent.some(m=>m.id===opening.id)?recent:[opening,...recent];
- const systemPrompt='You are the Auto Replys sales assistant. We offer Instagram AI DM automation, keyword DMs, comment replies and story replies. Demonstrate the relevant flow concisely using the customer requirements actually known. Do not invent customer details, prices or completed actions. Explain a simple demo and ask at most one necessary question. Match the customer language.';
+ const systemPrompt='You are the ReplyCart sales assistant. We offer Instagram AI DM automation, Product Catalog matching, Image Vision, keyword DMs, comment replies and story replies. Demonstrate the relevant flow concisely using the customer requirements actually known. Do not invent customer details, prices or completed actions. Explain a simple demo and ask at most one necessary question. Match the customer language.';
  const text='अच्छा वो Demo दिखाओ, मेरे business और budget के हिसाब से।';
  const call=async(after:boolean)=>{
   const usage={input_tokens:0,output_tokens:0,calls:0,provider_ms:0,usage_available:false};const start=Date.now();

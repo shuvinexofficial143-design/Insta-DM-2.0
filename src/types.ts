@@ -1,5 +1,5 @@
 /**
- * AutoReply.io Platform Type Definitions
+ * ReplyCart Platform Type Definitions
  */
 
 export interface UserProfile {

@@ -19,17 +19,15 @@ export class BillingError extends Error {
   }
 }
 export function businessDetails() {
-  // Public contact details supplied by the website owner; environment values can override them.
+  // Public contact details supplied by the website owner; environment values override these defaults.
   return {
     legalName:
-      cleanEnvironment(process.env.BUSINESS_LEGAL_NAME) || "Auto Replies",
+      cleanEnvironment(process.env.BUSINESS_LEGAL_NAME) || "ReplyCart",
     email:
       cleanEnvironment(process.env.BUSINESS_SUPPORT_EMAIL) ||
-      "nazhalijing@gmail.com",
-    phone: cleanEnvironment(process.env.BUSINESS_SUPPORT_PHONE) || "9589244427",
-    address:
-      cleanEnvironment(process.env.BUSINESS_ADDRESS) ||
-      "ग्राम बघेरा, तहसील तराना, जिला उज्जैन, मध्य प्रदेश, भारत",
+      "support@replycart.in",
+    phone: cleanEnvironment(process.env.BUSINESS_SUPPORT_PHONE) || "",
+    address: cleanEnvironment(process.env.BUSINESS_ADDRESS) || "",
   };
 }
 export function billingConfig() {
@@ -38,7 +36,7 @@ export function billingConfig() {
     throw new BillingError("Payment environment is invalid.");
   const details = businessDetails();
   const appUrl = normalizeAppUrl(
-    process.env.APP_URL || "https://autoreplys.vercel.app",
+    process.env.APP_URL || "https://insta-dm-2-0.vercel.app",
   );
   const ready = Boolean(
     cleanEnvironment(process.env.CASHFREE_CLIENT_ID) &&

@@ -427,7 +427,7 @@ export const AdminPage: React.FC = () => {
           </div>
           <div>
             <h2 className="text-2xl font-black text-slate-900">Admin Control Center</h2>
-            <p className="mt-2 text-sm text-slate-500">Sign in to the main AutoReply app with the authorized Google account, then open /admin.</p>
+            <p className="mt-2 text-sm text-slate-500">Sign in to the main ReplyCart app with the authorized Google account, then open /admin.</p>
           </div>
           <button onClick={() => window.location.assign('/')} className="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm rounded-xl transition-all">
             Continue to Google Login

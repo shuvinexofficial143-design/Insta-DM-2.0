@@ -9,7 +9,7 @@ export const InstagramAccounts = () => {
   const [disconnectError, setDisconnectError] = useState('');
   const visibleAccounts = (instagramAccounts || []).filter(item=>item.account.status !== 'disconnected');
   const disconnect = async (workspace:string, username:string) => {
-    if (disconnecting || !window.confirm(`Disconnect @${username} from Auto Replys? Its automations will stop until you connect it again.`)) return;
+    if (disconnecting || !window.confirm(`Disconnect @${username} from ReplyCart? Its automations will stop until you connect it again.`)) return;
     setDisconnecting(workspace);setDisconnectError('');
     try {await disconnectChannel(workspace);}
     catch (error:any) {setDisconnectError(error?.message || 'Could not disconnect Instagram. Please try again.');}

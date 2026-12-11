@@ -23,7 +23,7 @@ export const TermsModal: React.FC<TermsModalProps> = ({ isOpen, onClose, type })
               <h3 className="text-base font-bold text-slate-900">
                 {type === 'terms' ? 'Terms of Service' : 'Privacy Policy'}
               </h3>
-              <p className="text-xs text-slate-500">Auto Replies • Last updated: September 2026</p>
+              <p className="text-xs text-slate-500">ReplyCart • Last updated: September 2026</p>
             </div>
           </div>
           <button
@@ -41,7 +41,7 @@ export const TermsModal: React.FC<TermsModalProps> = ({ isOpen, onClose, type })
               <div className="space-y-1">
                 <h4 className="font-bold text-slate-900 text-sm">1. Acceptance of Terms</h4>
                 <p>
-                  By accessing and using Auto Replies, you agree to comply with and be bound by these
+                  By accessing and using ReplyCart, you agree to comply with and be bound by these
                   Terms of Service and all applicable Meta Platform Terms & Graph API policies.
                 </p>
               </div>
@@ -49,7 +49,7 @@ export const TermsModal: React.FC<TermsModalProps> = ({ isOpen, onClose, type })
               <div className="space-y-1">
                 <h4 className="font-bold text-slate-900 text-sm">2. Instagram Automation & Compliance</h4>
                 <p>
-                  Auto Replies connects to Instagram Business and Creator accounts via official Meta Graph
+                  ReplyCart connects to Instagram Business and Creator accounts via official Meta Graph
                   Webhooks and messaging APIs. Users must maintain ownership or authorization for all
                   connected social profiles.
                 </p>

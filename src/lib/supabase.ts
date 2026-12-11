@@ -3,10 +3,10 @@ import type {InboxMessage} from '../types';
 import { pageRecoveredInbox } from './inboxRecovery';
 import { createClient, type User as SupabaseUser, type Session } from '@supabase/supabase-js';
 
-const SUPABASE_URL = String(import.meta.env.VITE_SUPABASE_URL || 'https://dwgxmmftybxwpurgsxkx.supabase.co').replace(/\/+$/, '');
-const SUPABASE_PUBLISHABLE_KEY = String(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_gEZYQWqesZH1iFysqk5sHA_fTZLQQ08');
+const SUPABASE_URL = String(import.meta.env.VITE_SUPABASE_URL || 'https://ukijwmwhplrieocqwtlt.supabase.co').replace(/\/+$/, '');
+const SUPABASE_PUBLISHABLE_KEY = String(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || 'your_supabase_publishable_key');
 
-const PRODUCTION_SITE_URL = 'https://autoreplys.vercel.app';
+const PRODUCTION_SITE_URL = 'https://insta-dm-2-0.vercel.app';
 
 function getAuthRedirectUrl(): string {
   if (typeof window !== 'undefined' && window.location?.origin) {

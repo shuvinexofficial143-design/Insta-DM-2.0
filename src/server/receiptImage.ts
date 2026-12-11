@@ -53,8 +53,8 @@ export function generateReceiptPng(invoice:PaidInvoice,expiry?:string|null):Buff
   }
  }
  rect(0,0,W,126,[255,247,237]);rect(35,33,66,65,orange);
- label(43,49,'AR',5,white);
- label(128,40,'AUTO REPLIES',5,ink);
+ label(43,49,'RC',5,white);
+ label(128,40,'REPLYCART',5,ink);
  label(129,84,'PAYMENT CONFIRMED',2,orange);
  label(40,157,'THANK YOU FOR YOUR PURCHASE',3,ink);
  rect(38,204,824,2,[226,232,240]);
@@ -66,7 +66,7 @@ export function generateReceiptPng(invoice:PaidInvoice,expiry?:string|null):Buff
  label(42,346,'PAID ON: '+formatDate(invoice.paid_at),3,ink);
  label(42,377,'ACCESS UNTIL: '+(expiry?formatDate(expiry):'SEE BILLING'),3,ink);
  label(42,419,'INVOICE: '+invoiceLabel(invoice),3,orange);
- label(42,472,'AUTO REPLIES - SECURE PAYMENT RECEIPT',2,muted);
+ label(42,472,'REPLYCART - SECURE PAYMENT RECEIPT',2,muted);
  const raw=Buffer.alloc(H*(1+W*3));
  for(let y=0;y<H;y++){raw[y*(1+W*3)]=0;pixels.copy(raw,y*(1+W*3)+1,y*W*3,(y+1)*W*3);}
  const ihdr=Buffer.alloc(13);ihdr.writeUInt32BE(W,0);ihdr.writeUInt32BE(H,4);ihdr[8]=8;ihdr[9]=2;

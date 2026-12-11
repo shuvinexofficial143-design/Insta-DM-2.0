@@ -12,8 +12,8 @@ import './support-workspace.css';
 type Page='help'|'faq'|'billing-help'|'privacy'|'terms'|'contact'|'refunds';
 
 const faqs=[
-  ['Instagram','What Instagram account can I connect?','Auto Replies is designed for Instagram professional accounts supported by the current Meta authorization flow. Meta shows the accounts available to authorize.'],
-  ['Instagram','Does Auto Replies store my Instagram password?','No. Instagram authorization happens through Meta OAuth, so your Instagram password is not entered into Auto Replies.'],
+  ['Instagram','What Instagram account can I connect?','ReplyCart is designed for Instagram professional accounts supported by the current Meta authorization flow. Meta shows the accounts available to authorize.'],
+  ['Instagram','Does ReplyCart store my Instagram password?','No. Instagram authorization happens through Meta OAuth, so your Instagram password is not entered into ReplyCart.'],
   ['Automations','Why is my automation not replying?','Confirm that Instagram is connected, the automation is Active, and its trigger matches the incoming event. Then review Inbox and Activity for recent events or errors.'],
   ['Inbox','Can I reply manually?','Yes. Inbox supports manual replies and human takeover where available, so you can step in when a conversation needs a person.'],
   ['Billing','Where can I see my usage?','Open Billing & Usage to review your current plan, message limits, AI reply limits, automation capacity and connected Instagram account usage.'],
@@ -67,7 +67,7 @@ export const SupportPage:React.FC<{page:Page}>=({page})=>{
 
   if(page==='help')return shell(
     'Help Center',
-    'Auto Replies Support',
+    'ReplyCart Support',
     'Clear answers and guided actions for Instagram connection, automations, billing and account management.',
     <>
       <section className="support-card-grid" aria-label="Popular help topics">
@@ -108,7 +108,7 @@ export const SupportPage:React.FC<{page:Page}>=({page})=>{
   if(page==='faq')return shell(
     'Frequently Asked Questions',
     'Help Center',
-    'Fast answers to the questions customers are most likely to have while using Auto Replies.',
+    'Fast answers to the questions customers are most likely to have while using ReplyCart.',
     <div className="support-faq-layout">
       <section className="support-faq-toolbar" aria-labelledby="faq-search-heading">
         <div className="support-faq-toolbar-heading"><span className="support-search-icon"><HelpCircle aria-hidden="true"/></span><div><h2 id="faq-search-heading">Find the right answer</h2><p>Search a question or choose a topic below.</p></div></div>
@@ -171,7 +171,7 @@ export const SupportPage:React.FC<{page:Page}>=({page})=>{
     </div>
     </div><aside className="support-plan-panel support-plan-strip"><div className="support-plan-info"><div className="support-plan-icon"><BadgeCheck aria-hidden="true"/></div><div><h2>Manage your plan</h2><p>Review limits, expiry and payment history.</p></div></div><button onClick={()=>go('billing')} className="support-primary-button">Open Billing & Usage<ArrowRight aria-hidden="true"/></button></aside></div>);
 
-  if(page==='privacy')return shell('Privacy Policy','Legal','How Auto Replies processes information to provide your account, automation and payment features.',<Legal sections={[
+  if(page==='privacy')return shell('Privacy Policy','Legal','How ReplyCart processes information to provide your account, automation and payment features.',<Legal sections={[
     ['Account and workspace information','We process your account identity, connected Instagram account details, automation settings, contacts, conversation content and usage records to provide the service.'],
     ['Connected services and AI','Meta authorization connects Instagram without asking you to enter an Instagram password here. Message content and your configured instructions may be processed by the configured AI provider to generate replies. Customer Data stores the customer details configured in your automation. Google Sheets is Coming Soon; spreadsheet syncing is paused.'],
     ['Payments','Your billing name, email and mobile number are sent to Cashfree to create a payment order. We keep order, amount, payment reference, status and plan activation records. Card details and UPI PINs are entered in the payment provider checkout; do not send them to our support team.'],
@@ -181,8 +181,8 @@ export const SupportPage:React.FC<{page:Page}>=({page})=>{
     ['Policy updates','Material changes to processing may require an updated policy. The current published policy applies to the service features described here.'],
   ]}/>);
 
-  return shell('Terms of Service','Legal','Rules for using Auto Replies and purchasing paid access.',<Legal sections={[
-    ['Service and eligibility','Auto Replies provides Instagram automation, AI-assisted replies and related workspace tools. Connect only accounts and information you are authorized to manage and follow applicable laws and Meta platform rules.'],
+  return shell('Terms of Service','Legal','Rules for using ReplyCart and purchasing paid access.',<Legal sections={[
+    ['Service and eligibility','ReplyCart provides Instagram automation, AI-assisted replies and related workspace tools. Connect only accounts and information you are authorized to manage and follow applicable laws and Meta platform rules.'],
     ['Account responsibility','Keep your login secure. You are responsible for the instructions, product information, catalog content and automations configured in your account. Review AI-generated content and take over conversations when a person is needed.'],
     ['Paid plans and payment','Paid checkout displays the total amount in INR and the selected plan. Each verified purchase provides 30 days of access. Payment is one-time with manual renewal; this checkout creates no recurring debit mandate. Live checkout remains unavailable until payment setup and business details are complete.'],
     ['Plan activation and changes','Only server-verified successful payments activate paid access. The same active plan can be renewed for an additional 30 days. Changing a plan starts a new 30-day period and replaces the current plan without credit for unused paid time. Pending confirmation and sandbox tests do not grant paid access.'],

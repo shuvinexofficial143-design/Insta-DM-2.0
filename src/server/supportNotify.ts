@@ -22,18 +22,18 @@ async function sendTelegram(plain:string){
 }
 export async function notifySupportEvent(kind:EventKind,ticket:{id:string;ticket_number:number;ticket_type:string},userEmail=''){
   const ref='AR-'+String(ticket.ticket_number).padStart(6,'0');
-  const path='https://autoreplys.vercel.app/admin';
-  const subject='Auto Replies · Ticket '+ref;
+  const path='https://insta-dm-2-0.vercel.app/admin';
+  const subject='ReplyCart · Ticket '+ref;
   const generic='Ticket '+ref+' ('+safe(ticket.ticket_type,40)+') '+kind.replaceAll('_',' ')+'.';
   const jobs:Promise<unknown>[]=[];
   if(kind==='created'||kind==='customer_replied'){
     const adminEmail=String(process.env.SUPPORT_NOTIFICATION_EMAIL||'').trim();
     if(adminEmail)jobs.push(sendEmail(adminEmail,subject,generic+'\nOpen the private admin panel: '+path));
-    jobs.push(sendTelegram('Auto Replies support: '+generic+'\nOpen '+path));
+    jobs.push(sendTelegram('ReplyCart support: '+generic+'\nOpen '+path));
   }
   if(kind==='created'||kind==='support_replied'||kind==='status_changed'){
     const customerText=kind==='created'?'Your request '+ref+' was received.': 'There is an update on your support request '+ref+'.';
-    jobs.push(sendEmail(userEmail,subject,customerText+'\nSign in to view details: https://autoreplys.vercel.app/contact'));
+    jobs.push(sendEmail(userEmail,subject,customerText+'\nSign in to view details: https://insta-dm-2-0.vercel.app/contact'));
   }
   if(!jobs.length)return;
   // Notifications are best effort. Nothing sensitive from messages or payments

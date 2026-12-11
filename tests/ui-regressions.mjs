@@ -118,7 +118,7 @@ try {
     assert.ok(cachedHtml.includes('src="data:image/jpeg;base64,/9j/4AECAw=="'),'real cached thumbnails render in Inbox and Leads without a CDN request');checks++;
   }
   for (const [route,heading] of [
-    ['/','More conversations.'],['/help','Help Center'],['/help/faq','Frequently Asked Questions'],
+    ['/','Turn DMs into orders.'],['/help','Help Center'],['/help/faq','Frequently Asked Questions'],
     ['/help/billing','Billing &amp; Payment Help'],['/about','About'],['/privacy','Privacy Policy'],['/terms','Terms of Service'],
   ]) {
     window.location.pathname=route;globalThis.__uiFixture=fixture();
@@ -259,7 +259,7 @@ try {
     assert.ok(!html.includes('Live usage totals are being verified'),'no temporary amber warning flash');
     assert.ok(!html.includes('Checking plan…'),'no flashing verification copy');
     assert.ok(!html.includes('AI replies are included within total messages'));
-    for(const price of ['₹299','₹599','₹1,299']) assert.ok(!html.includes(price),'unverified plan prices are hidden');
+    for(const price of ['₹1,499','₹2,999','₹4,999']) assert.ok(!html.includes(price),'unverified plan prices are hidden');
     assert.ok(html.includes('Loading payment history'));
     assert.ok(!html.includes('No payments yet'));
     assert.ok(html.includes('scope="row">Instagram accounts'));
@@ -289,7 +289,7 @@ try {
   window.location.pathname='/billing/checkout';window.location.search='?plan=starter';
   globalThis.__uiFixture=fixture({firebaseUser:{uid:'test-user',email:'owner@example.test'}});
   html=renderToStaticMarkup(React.createElement(ui.CheckoutPage));
-  for(const label of ['AUTO REPLIES CHECKOUT','Secure payments by Cashfree','Plan','Order','Payment','Done','Loading your checkout']) assert.ok(html.includes(label),label);
+  for(const label of ['REPLYCART CHECKOUT','Secure payments by Cashfree','Plan','Order','Payment','Done','Loading your checkout']) assert.ok(html.includes(label),label);
   assert.ok(!html.includes('Almost there. Make it official.'));
   checks++;
   html=renderToStaticMarkup(React.createElement(ui.PaymentMethodPicker,{eligible:[{type:'upi',banks:[]},{type:'netbanking',banks:[{name:'HDFC Bank',nick:'hdfc_bank'}]}],method:'qr',onChange:()=>{},onContinue:()=>{},busy:false}));
@@ -299,14 +299,14 @@ try {
   html=renderToStaticMarkup(React.createElement(ui.PaymentMethodPicker,{eligible:[{type:'upi',banks:[]},{type:'card',banks:[]},{type:'netbanking',banks:[{name:'HDFC Bank',nick:'hdfc_bank'}]}],method:'qr',onChange:()=>{},onContinue:()=>{},busy:false}));
   for(const label of ['UPI','Net banking','Debit / credit card','VISA','RuPay','ar-card-brands-desktop']) assert.ok(html.includes(label),label);
   checks++;
-  html=renderToStaticMarkup(React.createElement(ui.PaymentMethods,{method:'qr',eligible:[{type:'upi',banks:[]}],existingSession:{paymentSessionId:'test-only',mode:'sandbox',orderId:'test-only',paymentExpiresAt:new Date(Date.now()+45000).toISOString()},prepare:async()=>null,check:async()=>{},restart:async()=>{},changeMethod:()=>{},amount:'₹599',merchant:'Auto Replies',lastAttempt:'FAILED',returnUrl:'https://example.test/billing/checkout'}));
+  html=renderToStaticMarkup(React.createElement(ui.PaymentMethods,{method:'qr',eligible:[{type:'upi',banks:[]}],existingSession:{paymentSessionId:'test-only',mode:'sandbox',orderId:'test-only',paymentExpiresAt:new Date(Date.now()+45000).toISOString()},prepare:async()=>null,check:async()=>{},restart:async()=>{},changeMethod:()=>{},amount:'₹2,999',merchant:'ReplyCart',lastAttempt:'FAILED',returnUrl:'https://example.test/billing/checkout'}));
   assert.ok(html.includes('The last payment attempt failed.'));
   assert.ok(html.includes('Change payment method'));assert.ok(!html.includes('Your plan is active'));checks++;
   assert.ok(html.includes('Keep this page open until payment is confirmed'));
   assert.ok(html.includes('automatically detect your payment'));
   assert.ok(html.includes('No manual redirect is needed'));
   assert.ok(html.includes('role="note"'));checks++;
-  html=renderToStaticMarkup(React.createElement(ui.PaymentMethods,{method:'netbanking',eligible:[{type:'netbanking',banks:[{name:'Union Bank of India',nick:'union_bank_of_india'},{name:'Central Bank of India',nick:'central_bank_of_india'}]}],existingSession:{paymentSessionId:'test-only',mode:'sandbox',orderId:'test-only',paymentExpiresAt:new Date(Date.now()+45000).toISOString()},prepare:async()=>null,check:async()=>{},restart:async()=>{},changeMethod:()=>{},amount:'₹599',merchant:'Auto Replies',returnUrl:'https://example.test/billing/checkout'}));
+  html=renderToStaticMarkup(React.createElement(ui.PaymentMethods,{method:'netbanking',eligible:[{type:'netbanking',banks:[{name:'Union Bank of India',nick:'union_bank_of_india'},{name:'Central Bank of India',nick:'central_bank_of_india'}]}],existingSession:{paymentSessionId:'test-only',mode:'sandbox',orderId:'test-only',paymentExpiresAt:new Date(Date.now()+45000).toISOString()},prepare:async()=>null,check:async()=>{},restart:async()=>{},changeMethod:()=>{},amount:'₹2,999',merchant:'ReplyCart',returnUrl:'https://example.test/billing/checkout'}));
   assert.ok(html.includes('Union Bank of India'));assert.ok(html.includes('Central Bank of India'));assert.ok(!html.includes('HDFC Bank'),'ineligible banks are not offered');checks++;
   await assert.rejects(()=>ui.payWithElement({pay:async()=>({error:{code:'payment_method_unsupported',message:'private-provider-message'}})},{isComplete:()=>true},{paymentSessionId:'test-only',paymentExpiresAt:new Date(Date.now()+45000).toISOString()},'https://example.test/billing'),/Choose another available bank or payment method/);checks++;
   const checkoutSource=await readFile(path.join(root,'src/components/Billing/CheckoutPage.tsx'),'utf8');

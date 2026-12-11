@@ -15,8 +15,8 @@ export type StoredInstagramAccount = {
 
 const SERVICE_ROLE_KEY = String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
 const GUEST_COOKIE = 'autoreply_guest_workspace';
-const PROD_ORIGIN = normalizeAppUrl(process.env.APP_URL || 'https://autoreplys.vercel.app');
-const PROD_HOST = (() => { try { return new URL(PROD_ORIGIN).host.toLowerCase(); } catch { return 'autoreplys.vercel.app'; } })();
+const PROD_ORIGIN = normalizeAppUrl(process.env.APP_URL || 'https://insta-dm-2-0.vercel.app');
+const PROD_HOST = (() => { try { return new URL(PROD_ORIGIN).host.toLowerCase(); } catch { return 'insta-dm-2-0.vercel.app'; } })();
 
 export const metaAppId = String(process.env.INSTAGRAM_APP_ID || '').trim();
 export const metaAppSecret = String(process.env.INSTAGRAM_APP_SECRET || '').trim();

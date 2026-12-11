@@ -29,11 +29,11 @@ export function normalizeSupabaseUrl(value: unknown): string {
 }
 
 export const SUPABASE_URL = normalizeSupabaseUrl(
-  process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || 'https://dwgxmmftybxwpurgsxkx.supabase.co'
+  process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || 'https://ukijwmwhplrieocqwtlt.supabase.co'
 );
 export const SUPABASE_PUBLISHABLE_KEY = cleanEnvironment(
   process.env.SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
-  process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_gEZYQWqesZH1iFysqk5sHA_fTZLQQ08'
+  process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || 'your_supabase_publishable_key'
 );
 
 export class UpstreamError extends Error {

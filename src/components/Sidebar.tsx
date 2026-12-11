@@ -16,7 +16,7 @@ export const Sidebar = () => {
   const name = firebaseUser?.displayName || user.name || 'Your account';
   const pct = usagePercent(usage.messageUsed,usage.messageLimit);
   return <aside className={'workspace-sidebar '+(collapsed?'is-collapsed':'')} aria-label="Workspace navigation">
-    <div className="sidebar-brand"><BrandMark size={38} /><span>Auto Replys</span></div>
+    <div className="sidebar-brand"><BrandMark size={38} /><span>ReplyCart</span></div>
     <button onClick={toggle} className="sidebar-collapse" aria-label={collapsed?'Expand navigation':'Collapse navigation'}>{collapsed?<ChevronRight/>:<ChevronLeft/>}</button>
     <button className={'sidebar-account '+(instagramAccount?'has-instagram':'')} onClick={()=>instagramAccount?setActiveTab('settings'):startInstagramConnection('connect')} aria-label={instagramAccount?'Manage Instagram account':'Connect Instagram'} title={instagramAccount?.username || 'Connect Instagram'}>
       {instagramAccount
@@ -40,10 +40,10 @@ export const Sidebar = () => {
         {!collapsed&&<p className="sidebar-section-label">Account</p>}
         <button onClick={()=>setActiveTab('settings')} aria-label="Account settings" title={collapsed?'Account settings':undefined} aria-current={['settings','integrations','activity'].includes(activeTab)?'page':undefined}><Settings/><span>Settings</span></button>
         <button onClick={()=>setActiveTab('help')} aria-label="Contact and support" title={collapsed?'Contact & support':undefined} aria-current={['help','faq','billing-help','about','privacy','terms'].includes(activeTab)?'page':undefined}><HelpCircle/><span>Contact & support</span></button>
-        <button aria-label="Sign out" title={collapsed?'Sign out':undefined} onClick={()=>{if(window.confirm('Sign out of Auto Replys?'))void logout();}}><LogOut/><span>Sign out</span></button>
+        <button aria-label="Sign out" title={collapsed?'Sign out':undefined} onClick={()=>{if(window.confirm('Sign out of ReplyCart?'))void logout();}}><LogOut/><span>Sign out</span></button>
       </div>
       {!collapsed&&<div className="sidebar-upgrade">
-        <div className="sidebar-upgrade-title"><Zap/><strong>{usage.plan.name==='Free'?'Upgrade your workspace':usage.plan.name+' plan'}</strong></div>
+        <div className="sidebar-upgrade-title"><Zap/><strong>{usage.plan.id==='free'?'Upgrade your workspace':usage.plan.name+' plan'}</strong></div>
         <p>{usage.unlimited ? 'Unlimited · No plan required' : `${usage.messageUsed.toLocaleString()} / ${usage.messageLimit.toLocaleString()} messages used`}</p>
         {!usage.unlimited&&<div className="sidebar-usage-track" role="progressbar" aria-label="Message usage" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><i style={{width:pct+'%',background:pct>=90?'#b45309':undefined}}/></div>}
         <button onClick={()=>setActiveTab(usage.unlimited?'admin':'billing')}>{usage.unlimited?'Open Admin panel':'View plans'} <ChevronRight/></button>
