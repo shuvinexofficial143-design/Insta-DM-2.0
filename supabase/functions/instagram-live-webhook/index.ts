@@ -563,7 +563,8 @@ async function syncAiLeadToGoogleSheet(admin:any, workspaceId:string, senderId:s
    await new Promise(resolve=>setTimeout(resolve,[400,1200,3000,5000][attempt]));
   }
   if(!claimed){await logEvent(admin,workspaceId,'queued:'+jobId,{status:'ignored',reason:'sheet_update_queued',sender_id:senderId,trigger_type:'dm'});return;}
-  const token=connectionCfg.access_token && Number(connectionCfg.expires_at)>Date.now()+60000 ? connectionCfg.access_token : (await sheetJson('https://autoreplys.vercel.app/api/google-sheets?action=runtime-token',{method:'POST',headers:{'Content-Type':'application/json','X-Autoreply-OAuth-Secret':String(Deno.env.get('INSTAGRAM_APP_SECRET')||'')},body:JSON.stringify({workspaceId})})).accessToken;
+  const appBaseUrl = String(Deno.env.get('APP_BASE_URL') || '').trim().replace(/\/+$/, '') || 'https://autoreplys.vercel.app';
+  const token=connectionCfg.access_token && Number(connectionCfg.expires_at)>Date.now()+60000 ? connectionCfg.access_token : (await sheetJson(`${appBaseUrl}/api/google-sheets?action=runtime-token`,{method:'POST',headers:{'Content-Type':'application/json','X-Autoreply-OAuth-Secret':String(Deno.env.get('INSTAGRAM_APP_SECRET')||'')},body:JSON.stringify({workspaceId})})).accessToken;
   if(!token)throw new Error('Reconnect Google Sheets to resume updates');
   const headers={Authorization:'Bearer '+token,'Content-Type':'application/json'},base='https://sheets.googleapis.com/v4/spreadsheets/'+encodeURIComponent(cfg.spreadsheet_id);
   const historyName=cfg.history_sheet||'Conversation history';
