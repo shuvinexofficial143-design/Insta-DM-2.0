@@ -281,3 +281,110 @@ export interface AdminOverviewResponse {
   error?: string;
 }
 
+export type TemplateCategory = 'd2c_sales' | 'comment_to_dm' | 'cod_orders' | 'custom_gifts' | 'story_leads';
+export type TemplateScope = 'system' | 'client_custom' | 'workspace';
+
+export interface SandboxPostItem {
+  id: string;
+  title: string;
+  caption: string;
+  price?: string;
+  sizes?: string[];
+  image_hint?: string;
+  default_comment?: string;
+}
+
+export interface SandboxCatalogItem {
+  id: string;
+  name: string;
+  style_number?: string;
+  price: string;
+  description?: string;
+  cod?: string;
+  delivery_time?: string;
+  url?: string;
+  image_hint?: string;
+  images?: string[];
+}
+
+export interface AutomationTemplate {
+  id: string;
+  title: string;
+  slug: string;
+  category: TemplateCategory;
+  description: string;
+  badge: string;
+  trigger_type: TriggerType;
+  trigger_config: {
+    all_or_keywords?: 'all' | 'keywords' | 'ai_conversation';
+    keywords?: string[];
+    smart_matching?: boolean;
+    public_comment_replies?: string[];
+    dm_handoff_text?: string;
+  };
+  ai_config: {
+    system_prompt?: string;
+    business_instructions?: string;
+    tone?: string;
+    language?: string;
+    catalog_matching?: boolean;
+    vision_enabled?: boolean;
+    followup_enabled?: boolean;
+    followup_delay_minutes?: number;
+    handoff_enabled?: boolean;
+    fallback_message?: string;
+  };
+  data_capture_config: {
+    enabled?: boolean;
+    fields?: string[];
+  };
+  sandbox_preview_data: {
+    ig_handle?: string;
+    store_name?: string;
+    story_caption?: string;
+    posts?: SandboxPostItem[];
+    catalog_items?: SandboxCatalogItem[];
+  };
+  scope: TemplateScope;
+  owner_user_id?: string | null;
+  assigned_client_email?: string | null;
+  created_by?: string | null;
+  sort_order?: number;
+  is_active?: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface SandboxSimulationResult {
+  ok: boolean;
+  previewOnly?: boolean;
+  sandboxMode?: boolean;
+  eventType?: 'comment' | 'story_reply' | 'dm';
+  matched?: boolean;
+  matchedKeyword?: string | null;
+  publicCommentReply?: string | null;
+  dmReply?: string | null;
+  reply?: string | null;
+  catalog?: {
+    id: string;
+    name: string;
+    elements?: Array<{
+      id?: string;
+      title: string;
+      subtitle: string;
+      price?: string;
+      description?: string;
+      image_url?: string;
+      buttons?: Array<{ type: string; title: string; url: string }>;
+    }>;
+    message_text?: string;
+  } | null;
+  scannedFacts?: Record<string, string>;
+  warning?: string;
+  handoff?: boolean;
+  simulatedFallback?: boolean;
+  fallbackNotice?: string;
+  error?: string;
+}
+
+

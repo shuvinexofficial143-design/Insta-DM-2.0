@@ -1,10 +1,11 @@
 import React from 'react';
-import { Database, BarChart3, Package, CreditCard, HelpCircle, Inbox, LayoutDashboard, Settings, Users, Zap, UserRound, Plug, History, MessageCircleQuestion } from 'lucide-react';
+import { Database, BarChart3, Package, CreditCard, HelpCircle, Inbox, LayoutDashboard, Settings, Users, Zap, UserRound, Plug, History, MessageCircleQuestion, Sparkles } from 'lucide-react';
 import { ActiveTab, useApp } from '../context/AppContext';
 
 export const workspaceNavigation = [
   { id: 'home', label: 'Dashboard', icon: LayoutDashboard, tabs: ['home'] },
   { id: 'automations', label: 'Automations', icon: Zap, tabs: ['automations'] },
+  { id: 'templates', label: 'Templates & Sandbox', icon: Sparkles, tabs: ['templates'] },
   { id: 'catalog', label: 'Catalogs', icon: Package, tabs: ['catalog', 'knowledge', 'lead-forms'] },
   { id: 'inbox', label: 'Inbox', icon: Inbox, tabs: ['inbox'] },
   { id: 'contacts', label: 'Leads', icon: Users, tabs: ['contacts', 'crm'] },

@@ -3,6 +3,7 @@ import './admin-panel.css';
 import {AdminWorkspaceManager} from './AdminWorkspaceManager';
 import {AdminHandoffCenter,handoffRequest} from './AdminHandoffCenter';
 import {AdminCampaignCenter} from './AdminCampaignCenter';
+import {AdminTemplatesManager} from './AdminTemplatesManager';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   ShieldAlert,
@@ -83,7 +84,7 @@ export const AdminPage: React.FC = () => {
 
   // Selected User Detail Modal
   const [selectedUser, setSelectedUser] = useState<AdminUserOverviewItem | null>(null);
-  const [adminSection, setAdminSection] = useState<'dashboard' | 'users' | 'instagram' | 'automations' | 'plans' | 'payments' | 'support' | 'ai' | 'health' | 'activity' | 'settings' | 'campaigns' | 'handoffs'>(new URLSearchParams(location.search).has('customer')?'automations':'dashboard');
+  const [adminSection, setAdminSection] = useState<'dashboard' | 'users' | 'instagram' | 'automations' | 'templates' | 'plans' | 'payments' | 'support' | 'ai' | 'health' | 'activity' | 'settings' | 'campaigns' | 'handoffs'>(new URLSearchParams(location.search).has('customer')?'automations':'dashboard');
   const [handoffCount,setHandoffCount]=useState(0),[handoffError,setHandoffError]=useState(false);
   const refreshHandoffs=async()=>{try{const result=await handoffRequest('admin-handoffs',undefined,'&summary=1');setHandoffCount(result.openCount);setHandoffError(false);}catch{setHandoffError(true);}};
   useEffect(()=>{if(!isAdminAuthenticated)return;void refreshHandoffs();const timer=setInterval(()=>{if(!document.hidden)void refreshHandoffs();},10000);return()=>clearInterval(timer);},[firebaseUser?.uid]);
@@ -579,7 +580,7 @@ export const AdminPage: React.FC = () => {
           <nav className="admin-sidebar-nav">
             {[
               {title:'Overview',items:[['dashboard','Overview',LayoutDashboard]]},
-              {title:'Customers & automation',items:[['users','Users & clients',Users],['instagram','Instagram accounts',Instagram],['automations','Automation manager',Zap],['campaigns','Campaign center',Send],['handoffs','Human handoffs',UserCheck],['support','Customer support',MessageSquare]]},
+              {title:'Customers & automation',items:[['users','Users & clients',Users],['instagram','Instagram accounts',Instagram],['automations','Automation manager',Zap],['templates','Client templates',Sparkles],['campaigns','Campaign center',Send],['handoffs','Human handoffs',UserCheck],['support','Customer support',MessageSquare]]},
               {title:'Billing',items:[['plans','Plans & pricing',CreditCard],['payments','Payments',ReceiptText]]},
               {title:'Platform',items:[['ai','AI usage',Bot],['health','System health',HeartPulse],['activity','Admin activity',Activity],['settings','Settings',Settings]]},
             ].map((group:any)=><div className="admin-nav-group" key={group.title}>
@@ -623,8 +624,9 @@ export const AdminPage: React.FC = () => {
       {handoffError&&<p role="alert" className="text-sm text-rose-700">Handoff notifications are temporarily unavailable. <button className="underline" onClick={()=>void refreshHandoffs()}>Retry</button></p>}
       {adminSection === 'handoffs' && <AdminHandoffCenter onChanged={()=>void refreshHandoffs()}/>}
       {adminSection === 'automations'  && <AdminWorkspaceManager/>}
+      {adminSection === 'templates' && <AdminTemplatesManager/>}
       {adminSection === 'campaigns' && <AdminCampaignCenter/>}
-      {adminSection !== 'dashboard' && adminSection !== 'users' && adminSection !== 'automations' && adminSection !== 'campaigns' && adminSection !== 'handoffs' && (
+      {adminSection !== 'dashboard' && adminSection !== 'users' && adminSection !== 'automations' && adminSection !== 'templates' && adminSection !== 'campaigns' && adminSection !== 'handoffs' && (
         <div className="bg-white rounded-3xl border border-slate-200 shadow-xs p-6 md:p-8">
           <div className="flex items-start justify-between gap-4">
             <div>

@@ -35,13 +35,14 @@ import {
   isSupabaseInitialized,
 } from '../lib/supabase';
 
-export type ActiveTab = 'home' | 'customer-data' | 'analytics' | 'automations' | 'activity' | 'knowledge' | 'catalog' | 'lead-forms' | 'contacts' | 'crm' | 'inbox' | 'integrations' | 'billing' | 'checkout' | 'contact' | 'refunds' | 'settings' | 'about' | 'help' | 'faq' | 'billing-help' | 'privacy' | 'terms' | 'admin';
+export type ActiveTab = 'home' | 'customer-data' | 'analytics' | 'automations' | 'templates' | 'activity' | 'knowledge' | 'catalog' | 'lead-forms' | 'contacts' | 'crm' | 'inbox' | 'integrations' | 'billing' | 'checkout' | 'contact' | 'refunds' | 'settings' | 'about' | 'help' | 'faq' | 'billing-help' | 'privacy' | 'terms' | 'admin';
 
 const TAB_PATHS: Record<ActiveTab, string> = {
   home: '/',
   'customer-data': '/customer-data',
   analytics: '/analytics',
   automations: '/automations',
+  templates: '/templates',
   activity: '/activity',
   knowledge: '/knowledge',
   catalog: '/catalog',
@@ -125,6 +126,7 @@ interface AppContextType {
   setAiPausedForUser: (username: string, paused: boolean) => Promise<void>;
 
   // Actions
+  refreshAutomations: () => Promise<void>;
   createAutomation: (newAuto: Omit<Automation, 'id' | 'created_at' | 'updated_at' | 'stats'> & {id?:string}) => Promise<void>;
   updateAutomation: (id: string, updates: Partial<Automation>) => Promise<void>;
   deleteAutomation: (id: string) => Promise<void>;
@@ -1005,6 +1007,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setAutomations(previous=>reconcileAutomationRecords(previous,[saved,...previous.filter(row=>row.id!==saved.id).map(row=>paused.has(row.id)?{...row,status:'paused' as const,updated_at:saved.updated_at}:row)],pendingAutomationStatuses.current));
   };
 
+  const refreshAutomations = async () => {
+    const uid = workspaceId || firebaseUser?.uid;
+    if (!uid) return;
+    try {
+      const token = await auth.currentUser?.getIdToken().catch(() => '');
+      const res = await fetch('/api/automations', {
+        method: 'GET',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          'X-Autoreply-Workspace': uid,
+        },
+        signal: AbortSignal.timeout(15000),
+      });
+      const payload = await res.json().catch(() => null);
+      if (res.ok && payload?.ok && Array.isArray(payload.automations)) {
+        const sanitized = payload.automations.map(sanitizeAutomationRecord);
+        setAutomations(current => reconcileAutomationRecords(current, sanitized, pendingAutomationStatuses.current));
+      }
+    } catch {
+      // keep existing state when offline
+    }
+  };
+
   const createAutomation = async (newAuto:Omit<Automation,'id'|'created_at'|'updated_at'|'stats'> & {id?:string}) => {
     const cleanName=newAuto.name.trim();
     if(hasDuplicateAutomationName(cleanName))throw new Error('This automation name is already in use. Choose a different name.');
@@ -1436,6 +1463,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         isAiPausedForUser,
         toggleAiForUser,
         setAiPausedForUser,
+        refreshAutomations,
         createAutomation,
         updateAutomation,
         deleteAutomation,

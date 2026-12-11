@@ -3,7 +3,8 @@ import { typedFetch as httpFetch } from '../src/server/typedFetch.js';
 import { guestStoreHeaders } from '../src/server/guestStoreAuth.js';
 import { SUPABASE_URL, authenticatedWorkspace, UpstreamError, authenticatedUser } from '../src/server/supabaseConfig.js';
 import {getAdminSupportSession} from '../src/server/adminSupport.js';
-import {runAdminOperation} from '../src/server/adminOperations.js';
+import {runAdminOperation, AdminOperationError} from '../src/server/adminOperations.js';
+import {isConfiguredAdmin, synchronizeAdminPolicy} from '../src/server/adminPolicy.js';
 
 const GUEST_COOKIE = 'autoreply_guest_workspace';
 
@@ -94,6 +95,26 @@ export default async function handler(req: any, res: any) {
     }
 
     if (req.method === 'GET') {
+      const actionName = String(req.query?.action || '');
+      if (actionName === 'templates') {
+        const { response, payload } = await callStore({
+          action: 'list_templates',
+          workspaceId,
+        }, String(req.headers?.authorization || ''));
+
+        if (!response.ok || !payload?.ok) {
+          return res.status(response.status >= 400 ? response.status : 500).json({
+            ok: false,
+            error: payload?.error || 'Templates could not be loaded.',
+          });
+        }
+        res.setHeader('Cache-Control', 'private, no-store');
+        return res.status(200).json({
+          ok: true,
+          templates: Array.isArray(payload?.templates) ? payload.templates : [],
+        });
+      }
+
       const { response, payload } = await callStore({
         action: 'list_automations',
         workspaceId,
@@ -122,6 +143,56 @@ export default async function handler(req: any, res: any) {
     }
 
     if (req.method === 'POST') {
+      const actionName = String(req.query?.action || req.body?.action || '');
+      if (actionName === 'create-template' || actionName === 'update-template') {
+        const tpl = req.body?.template || req.body;
+        if (!tpl || typeof tpl !== 'object') {
+          return res.status(400).json({ ok: false, error: 'Template data is required.' });
+        }
+        const sysPrompt = tpl?.ai_config?.system_prompt;
+        if (sysPrompt) {
+          try { businessPrompt(sysPrompt); } catch (error: any) { return res.status(400).json({ ok: false, error: error.message }); }
+        }
+        const { response, payload } = await callStore({
+          action: 'save_template',
+          workspaceId,
+          template: tpl,
+        }, String(req.headers?.authorization || ''));
+        return res.status(response.status >= 400 ? response.status : 200).json(payload || { ok: false, error: 'Template could not be saved.' });
+      }
+
+      if (actionName === 'clone-template') {
+        const { response, payload } = await callStore({
+          action: 'clone_template',
+          workspaceId,
+          templateId: req.body?.templateId,
+          catalogId: req.body?.catalogId,
+          name: req.body?.name,
+          postScope: req.body?.postScope,
+          selectedMedia: req.body?.selectedMedia,
+          activate: req.body?.activate,
+        }, String(req.headers?.authorization || ''));
+        return res.status(response.status >= 400 ? response.status : 200).json(payload || { ok: false, error: 'Template could not be activated.' });
+      }
+
+      if (actionName === 'assign-client-template') {
+        const actor = await authenticatedUser(req);
+        if (!actor) return res.status(401).json({ ok: false, error: 'Admin sign-in required.' });
+        if (!isConfiguredAdmin(actor)) return res.status(403).json({ ok: false, error: 'Administrator access required.' });
+        await synchronizeAdminPolicy();
+        try {
+          const assigned = await runAdminOperation({
+            ...req,
+            query: { action: 'admin-assign-template' },
+            body: req.body,
+          }, actor);
+          return res.status(200).json(assigned);
+        } catch (err: any) {
+          const status = err instanceof AdminOperationError ? err.status : 400;
+          return res.status(status).json({ ok: false, error: err?.message || 'Could not assign template.' });
+        }
+      }
+
       const automation = req.body?.automation;
       if (!automation || typeof automation !== 'object') {
         return res.status(400).json({ ok: false, error: 'Automation data is required.' });
@@ -167,6 +238,20 @@ export default async function handler(req: any, res: any) {
     }
 
     if (req.method === 'DELETE') {
+      const actionName = String(req.query?.action || req.body?.action || '');
+      if (actionName === 'delete-template') {
+        const templateId = String(req.query?.id || req.body?.templateId || '').trim();
+        if (!templateId) {
+          return res.status(400).json({ ok: false, error: 'Template id is required.' });
+        }
+        const { response, payload } = await callStore({
+          action: 'delete_template',
+          workspaceId,
+          templateId,
+        }, String(req.headers?.authorization || ''));
+        return res.status(response.status >= 400 ? response.status : 200).json(payload || { ok: false, error: 'Template could not be deleted.' });
+      }
+
       const automationId = String(req.query?.id || req.body?.automationId || '').trim();
       if (!automationId) {
         return res.status(400).json({ ok: false, error: 'Automation id is required.' });

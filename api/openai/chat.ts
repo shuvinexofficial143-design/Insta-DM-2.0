@@ -2,9 +2,10 @@ import {DM_AI_MODEL,chatModelParams,customerAwareBusinessPrompt} from '../../sup
 import {scanCustomerFacts} from '../../supabase/functions/instagram-live-webhook/customerFacts.js';
 import { createClient } from '@supabase/supabase-js';
 import { authenticatedWorkspace, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from '../../src/server/supabaseConfig.js';
-import { loadCatalog, generateCatalogReply, safeImageUrl, catalogMessage } from '../../supabase/functions/instagram-live-webhook/catalogRuntime.js';
+import { loadCatalog, loadWorkspaceCatalogs, generateCatalogReply, safeImageUrl, catalogMessage } from '../../supabase/functions/instagram-live-webhook/catalogRuntime.js';
 import { typedFetch as httpFetch } from '../../src/server/typedFetch.js';
 import { enforceRateLimit, resolveAiIdentity } from '../_auth.js';
+import { simulateSandboxInteraction } from '../../src/server/sandboxSimulator.js';
 const OPENAI_API_KEY = String(process.env.OPENAI_API_KEY || '').trim();
 const OPENAI_MODEL = DM_AI_MODEL;
 function cleanHistory(value: any): Array<{ role: 'user' | 'assistant'; content: string }> {
@@ -57,6 +58,82 @@ export default async function handler(req: any, res: any) {
       model: OPENAI_MODEL,
       endpoint: '/api/openai/chat',
     });
+  }
+
+  if (req.body?.previewMode === 'instagram_sandbox') {
+    const sandboxDaily = enforceRateLimit(identity.key + ':sandbox-daily', 30, 86_400_000);
+    if (!sandboxDaily.allowed) {
+      res.setHeader('Retry-After', String(sandboxDaily.retryAfter));
+      return res.status(429).json({
+        ok: false,
+        error: 'Daily sandbox preview limit (30/day) reached. Upgrade or resume tomorrow.',
+      });
+    }
+
+    const eventType = String(req.body?.eventType || 'dm');
+    if (!['comment', 'story_reply', 'dm'].includes(eventType)) {
+      return res.status(400).json({ ok: false, error: 'Unsupported sandbox event type.' });
+    }
+
+    const image = String(req.body?.image || '');
+    const images = Array.isArray(req.body?.images) ? req.body.images.map(String) : (image ? [image] : []);
+    if (images.length > 5 || images.some((url: string) => !safeImageUrl(url, true))) {
+      return res.status(400).json({ ok: false, error: 'Choose up to five secure JPG, PNG or WebP images.' });
+    }
+
+    const input = String(req.body?.text || '').trim().slice(0, 6000);
+    if (!input && !images.length) {
+      return res.status(400).json({ ok: false, error: 'Enter a message, comment, or product photo to test.' });
+    }
+
+    let workspaceCatalog = null;
+    let catalogWarning = '';
+    try {
+      const workspace = await authenticatedWorkspace(req).catch(() => null);
+      if (workspace?.id && req.headers?.authorization) {
+        const client = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+          global: { headers: { Authorization: String(req.headers.authorization) } },
+          auth: { persistSession: false, autoRefreshToken: false },
+        });
+        const catalogId = String(req.body?.catalogId || '').trim();
+        if (catalogId && catalogId !== 'sandbox_demo_catalog') {
+          try {
+            workspaceCatalog = await loadCatalog(client, workspace.id, catalogId);
+          } catch (err: any) {
+            catalogWarning = err?.message || 'Selected catalog could not be loaded; using demo catalog.';
+          }
+        } else if (req.body?.useWorkspaceCatalog === true) {
+          workspaceCatalog = await loadWorkspaceCatalogs(client, workspace.id).catch(() => null);
+        }
+      }
+    } catch {
+      // Guest or missing Supabase token falls back cleanly to demo catalog
+    }
+
+    const sandboxResult = await simulateSandboxInteraction({
+      openAiKey: OPENAI_API_KEY,
+      eventType: eventType as 'comment' | 'story_reply' | 'dm',
+      text: input,
+      images,
+      history: cleanHistory(req.body?.history),
+      postId: String(req.body?.postId || ''),
+      postTitle: String(req.body?.postTitle || ''),
+      postCaption: String(req.body?.postCaption || ''),
+      postPrice: String(req.body?.postPrice || ''),
+      template: req.body?.template && typeof req.body.template === 'object' ? req.body.template : undefined,
+      systemInstruction: req.body?.systemInstruction ? String(req.body.systemInstruction) : undefined,
+      businessInstructions: req.body?.businessInstructions ? String(req.body.businessInstructions) : undefined,
+      tone: req.body?.tone ? String(req.body.tone) : undefined,
+      language: req.body?.language ? String(req.body.language) : undefined,
+      assistantName: req.body?.assistantName ? String(req.body.assistantName) : undefined,
+      customerUsername: req.body?.customerUsername ? String(req.body.customerUsername) : undefined,
+      captureFields: Array.isArray(req.body?.captureFields) ? req.body.captureFields.map(String) : undefined,
+      workspaceCatalog,
+      catalogWarning,
+      fetcher: httpFetch,
+    });
+
+    return res.status(200).json(sandboxResult);
   }
 
   if (!OPENAI_API_KEY) {

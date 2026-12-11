@@ -38,6 +38,7 @@ export const AutomationsPage: React.FC = () => {
     createAutomation,
     setEditingAutomation,
     setIsBuilderOpen,
+    setActiveTab,
   } = useApp();
 
   const [now, setNow] = useState(() => Date.now());
@@ -216,7 +217,21 @@ export const AutomationsPage: React.FC = () => {
     <div className="automations-readable automations-premium min-h-screen space-y-7 p-4 sm:p-8">
       <AdminChangeNotices/>
       {mutationError&&<p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{mutationError}</p>}
-      <header className="automation-page-heading"><div><p className="automation-page-eyebrow">INSTAGRAM AUTOMATION</p><h1>Automations</h1><p>Build helpful workflows, test your replies, and see real recorded activity.</p></div></header>
+      <header className="automation-page-heading flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <p className="automation-page-eyebrow">INSTAGRAM AUTOMATION</p>
+          <h1>Automations</h1>
+          <p>Build helpful workflows, test your replies, and see real recorded activity.</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setActiveTab('templates')}
+          className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-violet-200 bg-violet-50 px-4 py-2.5 text-xs font-bold text-violet-800 hover:bg-violet-100"
+        >
+          <Sparkles className="h-4 w-4 text-violet-600" />
+          Templates &amp; Fake IG Sandbox
+        </button>
+      </header>
       {/* 1. Unified Active Automations & Metrics Banner */}
       <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-6">
         {/* Active Automations Header (Top of Banner) */}

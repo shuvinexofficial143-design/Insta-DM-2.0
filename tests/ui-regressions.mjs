@@ -60,6 +60,9 @@ try {
       export {AiAssistantSetup} from './src/components/Automations/AiAssistantSetup';
       export {AutomationBuilder} from './src/components/Automations/AutomationBuilder';
       export {AutomationsPage} from './src/components/Automations/AutomationsPage';
+      export {TemplateStudioPage} from './src/components/Templates/TemplateStudioPage';
+      export {FakeInstagramSandbox} from './src/components/Templates/FakeInstagramSandbox';
+      export {AdminTemplatesManager} from './src/components/Admin/AdminTemplatesManager';
       export {relativeAutomationTime, matchesPreviewMessage, uniqueAutomationName} from './src/lib/automationPresentation';
       export {normalizeActivityLog} from './src/lib/activityLogs';
       export {AutomationReviewPhone} from './src/components/Automations/AutomationReviewPhone';
@@ -245,10 +248,17 @@ try {
   html=renderToStaticMarkup(React.createElement(ui.CustomerInsightPanel,{contact:{id:'canonical',ig_username:'customer',customer_insight:{stage:'support',priority:'high',source:'manual',reason:'Delivery complaint',summary:'Customer needs help',next_step:'Resolve delivery'}}}));
   for(const text of ['Needs support','High priority','Delivery complaint','Manual','Customer status','Customer priority','Resume automatic assessment'])assert.ok(html.includes(text));checks++;
   html=renderToStaticMarkup(React.createElement(ui.CustomerBadges,{insight:{stage:'ready',priority:'high',source:'automatic',reason:'Asked for payment'}}));assert.ok(html.includes('Ready to buy'));assert.ok(html.includes('bg-orange-100'));checks++;
-  assert.deepEqual(ui.workspaceNavigation.filter(item=>!['settings','help','billing'].includes(item.id)).map(item=>item.id),['home','automations','catalog','inbox','contacts','customer-data','analytics']);checks++;
+  assert.deepEqual(ui.workspaceNavigation.filter(item=>!['settings','help','billing'].includes(item.id)).map(item=>item.id),['home','automations','templates','catalog','inbox','contacts','customer-data','analytics']);checks++;
   const allTabs=ui.workspaceNavigation.flatMap(item=>item.tabs);
-  for(const tab of ['contacts','crm','knowledge','catalog','lead-forms','settings','integrations','activity'])assert.ok(allTabs.includes(tab));
+  for(const tab of ['templates','contacts','crm','knowledge','catalog','lead-forms','settings','integrations','activity'])assert.ok(allTabs.includes(tab));
   assert.ok(ui.workspaceNavigation.length<15);checks++;
+  globalThis.__uiFixture=fixture({activeTab:'templates'});
+  html=renderToStaticMarkup(React.createElement(ui.TemplateStudioPage));
+  assert.ok(html.includes('Templates &amp; Fake Instagram Sandbox'));
+  assert.ok(html.includes('1. Choose Template'));
+  assert.ok(html.includes('3. Fake Insta Sandbox'));checks++;
+  html=renderToStaticMarkup(React.createElement(ui.AdminTemplatesManager));
+  assert.ok(html.includes('Client Templates'));checks++;
   for (const currentPlan of ['free','business']) {
     globalThis.__uiFixture=fixture({user:{...empty.user,plan:currentPlan}});
     html=renderToStaticMarkup(React.createElement(ui.BillingUsagePage));

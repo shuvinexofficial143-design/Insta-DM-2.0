@@ -686,8 +686,8 @@ export const PublicLandingPage = () => {
               </div>
             </div>
             <div className="rc-demo-modal-actions">
-              <a href="/login?mode=signup" className="button-primary rc-cta-primary">
-                Try it free on your Instagram <ArrowRight />
+              <a href="/templates" className="button-primary rc-cta-primary">
+                Try Templates &amp; Fake Insta Sandbox <ArrowRight />
               </a>
               <button type="button" className="button-secondary" onClick={() => setDemoOpen(false)}>
                 Close preview

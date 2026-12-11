@@ -22,6 +22,7 @@ const ActivityLogsPage = lazy(() => import('./components/Activity/ActivityLogsPa
 const IntegrationsPage = lazy(() => import('./components/Integrations/IntegrationsPage').then((m) => ({ default: m.IntegrationsPage })));
 const CatalogPage = lazy(() => import('./components/Catalog/CatalogPage').then((m) => ({ default: m.CatalogPage })));
 const AutomationsPage = lazy(() => import('./components/Automations/AutomationsPage').then((m) => ({ default: m.AutomationsPage })));
+const TemplateStudioPage = lazy(() => import('./components/Templates/TemplateStudioPage').then((m) => ({ default: m.TemplateStudioPage })));
 const AutomationBuilder = lazy(() => import('./components/Automations/AutomationBuilder').then((m) => ({ default: m.AutomationBuilder })));
 const ContactsPage = lazy(() => import('./components/Contacts/ContactsPage').then((m) => ({ default: m.ContactsPage })));
 const CrmPage = lazy(() => import('./components/CRM/CrmPage').then((m) => ({ default: m.CrmPage })));
@@ -61,6 +62,7 @@ const MainContent: React.FC = () => {
           {activeTab === 'customer-data' && <CustomerDataPage />}
           {activeTab === 'analytics' && <AnalyticsPage />}
           {activeTab === 'automations' && <AutomationsPage />}
+          {activeTab === 'templates' && <TemplateStudioPage />}
           {activeTab === 'activity' && <ActivityLogsPage />}
           {['catalog','knowledge','lead-forms'].includes(activeTab) && <CatalogPage />}
           {activeTab === 'contacts' && <ContactsPage />}

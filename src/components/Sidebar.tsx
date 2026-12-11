@@ -31,7 +31,7 @@ export const Sidebar = () => {
     <nav className="sidebar-menu">
       {workspaceNavigation.filter(item=>item.id!=='settings'&&item.id!=='help').map((item)=>{const Icon=item.icon;const active=(item.tabs as string[]).includes(activeTab);return <React.Fragment key={item.id}>
         {item.id==='billing'&&<div className="sidebar-divider"/>}
-        <button aria-label={item.label} title={collapsed?item.label:undefined} aria-current={active?'page':undefined} onClick={()=>setActiveTab(item.id)}><Icon aria-hidden="true"/><span>{item.label}</span>{item.id==='inbox'&&unread>0&&<b>{unread>99?'99+':unread}</b>}</button>
+        <button aria-label={item.label} title={collapsed?item.label:undefined} aria-current={active?'page':undefined} onClick={()=>setActiveTab(item.id)}><Icon aria-hidden="true"/><span>{item.label}</span>{item.id==='inbox'&&unread>0&&<b>{unread>99?'99+':unread}</b>}{item.id==='templates'&&!collapsed&&<span className="ml-auto rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700">Test Live</span>}</button>
       </React.Fragment>;})}
       {isAdmin&&<button onClick={()=>setActiveTab('admin')} aria-label="Admin panel" aria-current={activeTab==='admin'?'page':undefined}><ShieldCheck/><span>Admin panel</span></button>}
     </nav>

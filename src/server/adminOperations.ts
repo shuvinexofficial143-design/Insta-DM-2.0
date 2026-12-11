@@ -1,9 +1,11 @@
+import { randomUUID } from 'node:crypto';
 import {MAX_BUSINESS_PROMPT_CHARS} from '../../supabase/functions/instagram-live-webhook/openaiConfig.js';
 import {cleanEnvironment,SUPABASE_URL,upstreamFetch} from './supabaseConfig.js';
 export const adminOperationMethods:Record<string,string>={
  'admin-handoffs':'GET','admin-handoff-detail':'GET','admin-handoff-action':'POST','admin-handoff-reply':'POST',
  'admin-support-inbox':'GET','admin-support-upload':'POST','admin-support-takeover':'POST','admin-catalog-save':'POST','admin-support-note':'POST','admin-ai-allowance':'POST','admin-workspaces':'GET','admin-workspace':'GET','admin-automation-save':'POST','admin-automation-status':'POST','admin-automation-delete':'POST','admin-automation-restore':'POST',
  'admin-campaign-preview':'POST','admin-campaign-create':'POST','admin-campaign-list':'GET','admin-campaign-detail':'GET','admin-campaign-action':'POST','admin-campaign-update':'POST',
+ 'admin-templates':'GET','admin-save-template':'POST','admin-assign-template':'POST','admin-delete-template':'POST',
  'admin-payments':'GET','admin-audit':'GET','admin-health-totals':'GET',
 };
 export class AdminOperationError extends Error{constructor(message:string,public status=400){super(message);}}
@@ -217,6 +219,85 @@ export async function runAdminOperation(req:any,user:{id:string;email?:string}){
   if(action==='admin-campaign-preview')return {ok:true,recipients:await adminDb('rpc/autoreply_campaign_eligibility','POST',{p_workspace:workspace,p_identifiers:identifiers})};
   if(!uuid.test(b.id||'')||typeof b.name!=='string'||typeof b.message!=='string'||typeof b.prompt!=='string')throw new AdminOperationError('Enter campaign details.');
   return adminDb('rpc/autoreply_create_campaign','POST',{p_actor:user.id,p_id:b.id,p_workspace:workspace,p_name:b.name,p_message:b.message,p_prompt:b.prompt,p_followup:b.followup===true,p_identifiers:identifiers});
+ }
+ if(action==='admin-templates'){
+  const [templates,clients]=await Promise.all([
+   adminDb('autoreply_templates?is_active=eq.true&order=sort_order.asc,created_at.desc&limit=300'),
+   adminDb('autoreply_profiles?select=user_id,email,full_name,company_name&order=created_at.desc&limit=250'),
+  ]);
+  return {ok:true,templates:Array.isArray(templates)?templates:[],clients:Array.isArray(clients)?clients:[]};
+ }
+ if(action==='admin-save-template'||action==='admin-assign-template'){
+  const tpl=b.template&&typeof b.template==='object'?b.template:b;
+  const title=String(tpl.title||'').trim().slice(0,120);
+  const category=String(tpl.category||'d2c_sales');
+  const triggerType=String(tpl.trigger_type||'dm_ai_conversation');
+  if(!title||!['d2c_sales','comment_to_dm','cod_orders','custom_gifts','story_leads'].includes(category)||!['dm','comment','story_reply','dm_ai_conversation'].includes(triggerType)){
+   throw new AdminOperationError('Enter a valid template title, category, and trigger type.');
+  }
+  const isAssign=action==='admin-assign-template'||tpl.scope==='client_custom';
+  let ownerUserId:string|null=null;
+  let assignedEmail:string|null=null;
+  if(isAssign){
+   const rawEmail=String(b.clientEmail||tpl.assigned_client_email||'').trim().toLowerCase();
+   const rawUid=String(b.ownerUserId||tpl.owner_user_id||'').trim();
+   let targetProfile:any=null;
+   if(rawUid&&uuid.test(rawUid)){
+    const rows=await adminDb('autoreply_profiles?select=user_id,email&user_id=eq.'+enc(rawUid)+'&limit=1');
+    targetProfile=rows?.[0]||null;
+   }else if(rawEmail){
+    const rows=await adminDb('autoreply_profiles?select=user_id,email&email=ilike.'+enc(rawEmail)+'&limit=1');
+    targetProfile=rows?.[0]||null;
+   }
+   if(!targetProfile?.user_id)throw new AdminOperationError('Client account not found for that email or user ID.',404);
+   ownerUserId=String(targetProfile.user_id);
+   assignedEmail=String(targetProfile.email||rawEmail).trim()||null;
+  }
+  const tplId=/^tpl_[a-zA-Z0-9_-]{3,80}$/.test(String(tpl.id||''))
+   ?String(tpl.id)
+   :(isAssign?'tpl_client_':'tpl_sys_')+randomUUID().replace(/-/g,'').slice(0,16);
+  const baseSlug=String(tpl.slug||title).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60)||'template';
+  const slug=/^[a-z0-9-]{3,80}$/.test(String(tpl.slug||''))?String(tpl.slug):`${baseSlug}-${tplId.slice(-6)}`;
+  const row={
+   id:tplId,
+   title,
+   slug,
+   category,
+   description:String(tpl.description||'').trim().slice(0,600),
+   badge:String(tpl.badge||(isAssign?'Built For Your Store':'Official Template')).trim().slice(0,40),
+   trigger_type:triggerType,
+   trigger_config:tpl.trigger_config&&typeof tpl.trigger_config==='object'?tpl.trigger_config:{},
+   ai_config:tpl.ai_config&&typeof tpl.ai_config==='object'?tpl.ai_config:{},
+   data_capture_config:tpl.data_capture_config&&typeof tpl.data_capture_config==='object'?tpl.data_capture_config:{},
+   sandbox_preview_data:tpl.sandbox_preview_data&&typeof tpl.sandbox_preview_data==='object'?tpl.sandbox_preview_data:{},
+   scope:isAssign?'client_custom':'system',
+   owner_user_id:ownerUserId,
+   assigned_client_email:assignedEmail,
+   created_by:user.id,
+   sort_order:Number.isFinite(Number(tpl.sort_order))?Number(tpl.sort_order):(isAssign?10:50),
+   is_active:true,
+  };
+  const existing=await adminDb('autoreply_templates?select=id&id=eq.'+enc(tplId)+'&limit=1');
+  const saved=existing?.[0]
+   ?await adminDb('autoreply_templates?id=eq.'+enc(tplId),'PATCH',row)
+   :await adminDb('autoreply_templates','POST',row);
+  await adminDb('autoreply_admin_audit_logs','POST',{
+   admin_user_id:user.id,admin_email:user.email||'Administrator',
+   action:isAssign?'admin_template_assign':'admin_template_save',
+   entity_type:'template',entity_id:tplId,
+   after_data:{title,scope:row.scope,assignedEmail,ownerUserId},
+  });
+  return {ok:true,template:Array.isArray(saved)?saved[0]:saved};
+ }
+ if(action==='admin-delete-template'){
+  const templateId=String(b.templateId||req.query?.id||'').trim();
+  if(!/^tpl_[a-zA-Z0-9_-]{3,80}$/.test(templateId))throw new AdminOperationError('Choose a valid template.');
+  await adminDb('autoreply_templates?id=eq.'+enc(templateId),'PATCH',{is_active:false,updated_at:new Date().toISOString()});
+  await adminDb('autoreply_admin_audit_logs','POST',{
+   admin_user_id:user.id,admin_email:user.email||'Administrator',
+   action:'admin_template_delete',entity_type:'template',entity_id:templateId,
+  });
+  return {ok:true,templateId};
  }
  throw new AdminOperationError('Unknown administrator operation.');
 }

@@ -419,7 +419,7 @@ Deno.serve(async (req: Request) => {
       return [{workspaceId:row.workspace_id,account:{...safeAccount(token.account),status:token.account.status || "connected"}}];
     })});
   }
-  if (["send_dm","load","delete","list_media","list_workspace_data","list_inbox_page","inbox_analytics","mark_inbox_read","list_automations","set_automation_status","save_automation","delete_automation","refresh_contact_profiles","create_catalog_upload"].includes(action) && (action === "create_catalog_upload" || !String(workspaceId || "").startsWith("guest_"))) {
+  if (["send_dm","load","delete","list_media","list_workspace_data","list_inbox_page","inbox_analytics","mark_inbox_read","list_automations","set_automation_status","save_automation","delete_automation","refresh_contact_profiles","create_catalog_upload","list_templates","save_template","delete_template","clone_template"].includes(action) && (["create_catalog_upload","save_template","delete_template","clone_template"].includes(action) || !String(workspaceId || "").startsWith("guest_"))) {
     const jwt = String(req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
     const admin = getAdminClient();
     const {data:identity,error:authError} = await admin.auth.getUser(jwt);
@@ -732,6 +732,171 @@ Deno.serve(async (req: Request) => {
       }
 
       return reply(200, { ok: true, automationId: id });
+    }
+
+    if (action === "list_templates" || action === "save_template" || action === "delete_template" || action === "clone_template") {
+      const jwt = String(req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
+      let actorId = "";
+      if (jwt) {
+        const { data: authInfo } = await admin.auth.getUser(jwt);
+        actorId = String(authInfo?.user?.id || "").trim();
+      }
+      const { data: memberRow } = !String(workspaceId || "").startsWith("guest_")
+        ? await admin.from("autoreply_instagram_memberships").select("owner_user_id").eq("workspace_id", workspaceId).maybeSingle()
+        : { data: null };
+      const ownerId = actorId || String(memberRow?.owner_user_id || workspaceId || "").trim();
+      const visibleOwners = [...new Set([workspaceId, ownerId].filter(Boolean))];
+
+      if (action === "list_templates") {
+        let query = admin
+          .from("autoreply_templates")
+          .select("*")
+          .eq("is_active", true)
+          .order("sort_order", { ascending: true })
+          .order("created_at", { ascending: false });
+
+        if (String(workspaceId || "").startsWith("guest_") || !ownerId) {
+          query = query.eq("scope", "system");
+        } else {
+          const ownerCsv = visibleOwners.map((id) => `"${id.replace(/"/g, "")}"`).join(",");
+          query = query.or(`scope.eq.system,and(scope.in.(client_custom,workspace),owner_user_id.in.(${ownerCsv}))`);
+        }
+
+        const { data: rows, error: listErr } = await query;
+        if (listErr) {
+          console.error("[TEMPLATE_LIST_FAILED]", listErr);
+          return reply(500, { ok: false, error: "Templates could not be loaded" });
+        }
+        return reply(200, { ok: true, templates: rows || [] });
+      }
+
+      if (action === "save_template") {
+        const tpl = payload?.template;
+        const title = String(tpl?.title || "").trim().slice(0, 120);
+        const category = String(tpl?.category || "d2c_sales");
+        const triggerType = String(tpl?.trigger_type || "dm_ai_conversation");
+        if (!title || !["d2c_sales", "comment_to_dm", "cod_orders", "custom_gifts", "story_leads"].includes(category) || !["dm", "comment", "story_reply", "dm_ai_conversation"].includes(triggerType)) {
+          return reply(400, { ok: false, error: "Template title, category, and trigger type are required" });
+        }
+        if (JSON.stringify(tpl).length > 100000) {
+          return reply(413, { ok: false, error: "Template payload is too large" });
+        }
+        const tplId = /^tpl_ws_[a-zA-Z0-9_-]{4,70}$/.test(String(tpl?.id || ""))
+          ? String(tpl.id)
+          : `tpl_ws_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+        const slugBase = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "custom-template";
+        const slug = `${slugBase}-${tplId.slice(-6)}`;
+
+        const { data: existing } = await admin
+          .from("autoreply_templates")
+          .select("id, scope, owner_user_id")
+          .eq("id", tplId)
+          .maybeSingle();
+
+        if (existing) {
+          if (existing.scope !== "workspace" || !visibleOwners.includes(String(existing.owner_user_id || ""))) {
+            return reply(403, { ok: false, error: "Only your own workspace templates can be edited" });
+          }
+          const { data: updated, error: updateErr } = await admin
+            .from("autoreply_templates")
+            .update({
+              title,
+              category,
+              description: String(tpl?.description || "").trim().slice(0, 600),
+              badge: String(tpl?.badge || "My Template").trim().slice(0, 40),
+              trigger_type: triggerType,
+              trigger_config: tpl?.trigger_config && typeof tpl.trigger_config === "object" ? tpl.trigger_config : {},
+              ai_config: tpl?.ai_config && typeof tpl.ai_config === "object" ? tpl.ai_config : {},
+              data_capture_config: tpl?.data_capture_config && typeof tpl.data_capture_config === "object" ? tpl.data_capture_config : {},
+              sandbox_preview_data: tpl?.sandbox_preview_data && typeof tpl.sandbox_preview_data === "object" ? tpl.sandbox_preview_data : {},
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", tplId)
+            .select("*")
+            .single();
+          if (updateErr) return reply(500, { ok: false, error: "Template could not be updated" });
+          return reply(200, { ok: true, template: updated });
+        }
+
+        const { data: inserted, error: insertErr } = await admin
+          .from("autoreply_templates")
+          .insert({
+            id: tplId,
+            title,
+            slug,
+            category,
+            description: String(tpl?.description || "").trim().slice(0, 600),
+            badge: String(tpl?.badge || "My Template").trim().slice(0, 40),
+            trigger_type: triggerType,
+            trigger_config: tpl?.trigger_config && typeof tpl.trigger_config === "object" ? tpl.trigger_config : {},
+            ai_config: tpl?.ai_config && typeof tpl.ai_config === "object" ? tpl.ai_config : {},
+            data_capture_config: tpl?.data_capture_config && typeof tpl.data_capture_config === "object" ? tpl.data_capture_config : {},
+            sandbox_preview_data: tpl?.sandbox_preview_data && typeof tpl.sandbox_preview_data === "object" ? tpl.sandbox_preview_data : {},
+            scope: "workspace",
+            owner_user_id: ownerId || workspaceId,
+            created_by: ownerId || workspaceId,
+            sort_order: 25,
+            is_active: true,
+          })
+          .select("*")
+          .single();
+        if (insertErr) {
+          console.error("[TEMPLATE_INSERT_FAILED]", insertErr);
+          return reply(500, { ok: false, error: "Template could not be saved" });
+        }
+        return reply(200, { ok: true, template: inserted });
+      }
+
+      if (action === "delete_template") {
+        const templateId = String(payload?.templateId || "").trim();
+        if (!/^tpl_[a-zA-Z0-9_-]{3,80}$/.test(templateId)) {
+          return reply(400, { ok: false, error: "Valid template ID is required" });
+        }
+        const { data: existing } = await admin
+          .from("autoreply_templates")
+          .select("id, scope, owner_user_id")
+          .eq("id", templateId)
+          .maybeSingle();
+        if (!existing) return reply(404, { ok: false, error: "Template not found" });
+        if (existing.scope !== "workspace" || !visibleOwners.includes(String(existing.owner_user_id || ""))) {
+          return reply(403, { ok: false, error: "Only workspace templates can be deleted" });
+        }
+        const { error: delErr } = await admin
+          .from("autoreply_templates")
+          .update({ is_active: false, updated_at: new Date().toISOString() })
+          .eq("id", templateId);
+        if (delErr) return reply(500, { ok: false, error: "Template could not be deleted" });
+        return reply(200, { ok: true, templateId });
+      }
+
+      if (action === "clone_template") {
+        const templateId = String(payload?.templateId || "").trim();
+        if (!/^tpl_[a-zA-Z0-9_-]{3,80}$/.test(templateId)) {
+          return reply(400, { ok: false, error: "Choose a valid template to activate" });
+        }
+        const postScope = payload?.postScope === "specific_post" ? "specific_post" : "all_posts";
+        const selectedMedia = payload?.selectedMedia && typeof payload.selectedMedia === "object"
+          ? payload.selectedMedia
+          : null;
+        const { data: cloned, error: cloneErr } = await admin.rpc("autoreply_clone_template_to_automation", {
+          p_user_id: workspaceId,
+          p_owner_id: ownerId || workspaceId,
+          p_template_id: templateId,
+          p_catalog_id: payload?.catalogId ? String(payload.catalogId).trim() : null,
+          p_name: payload?.name ? String(payload.name).trim() : null,
+          p_post_scope: postScope,
+          p_selected_media: selectedMedia,
+          p_activate: payload?.activate !== false,
+        });
+        if (cloneErr) {
+          console.error("[TEMPLATE_CLONE_FAILED]", cloneErr);
+          return reply(503, { ok: false, error: "Template could not be activated. Please try again." });
+        }
+        if (!cloned?.ok) {
+          return reply(Number(cloned?.status || 400), cloned || { ok: false, error: "Template activation failed" });
+        }
+        return reply(200, cloned);
+      }
     }
 
     if (action === "list_media") {
