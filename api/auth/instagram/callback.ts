@@ -104,13 +104,15 @@ async function persistInstagramAccount(
   account: StoredInstagramAccount,
   ownerId = '',
   connectionStartedAt?: string,
-  reconnect = false
+  reconnect = false,
+  metaAppSecret = META_APP_SECRET,
+  extra: { loginProvider?: 'facebook' | 'instagram'; igUserId?: string; fbPageId?: string } = {}
 ): Promise<string> {
   const response = await fetchWithTimeout(
     `${SUPABASE_URL}/functions/v1/instagram-account-store`,
     {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Autoreply-OAuth-Secret': META_APP_SECRET },
+      headers: { 'Content-Type': 'application/json', 'X-Autoreply-OAuth-Secret': metaAppSecret },
       body: JSON.stringify({
         action: 'save',
         ownerId,
@@ -118,6 +120,9 @@ async function persistInstagramAccount(
         connectionStartedAt,
         reconnect,
         accessToken: account.access_token,
+        ...(extra.loginProvider ? { loginProvider: extra.loginProvider } : {}),
+        ...(extra.igUserId ? { igUserId: extra.igUserId } : {}),
+        ...(extra.fbPageId ? { fbPageId: extra.fbPageId } : {}),
       }),
     },
     20000
@@ -137,9 +142,39 @@ async function persistInstagramAccount(
   }
   return String(payload.workspaceId || workspaceId);
 }
-async function subscribeInstagramApp(igUserId: string, accessToken: string): Promise<void> {
+async function subscribeInstagramApp(
+  igUserId: string,
+  accessToken: string,
+  loginProvider: 'facebook' | 'instagram' = 'instagram',
+  fbPageId = ''
+): Promise<void> {
   const token = sanitizeAccessToken(accessToken);
   if (!token || !igUserId) return;
+
+  if (loginProvider === 'facebook') {
+    const fbFields = 'messages,messaging_postbacks,messaging_seen,feed';
+    const fbTargets = [
+      ...(fbPageId
+        ? [`https://graph.facebook.com/v22.0/${encodeURIComponent(fbPageId)}/subscribed_apps?subscribed_fields=${encodeURIComponent(fbFields)}&access_token=${encodeURIComponent(token)}`]
+        : []),
+      `https://graph.facebook.com/v22.0/${encodeURIComponent(igUserId)}/subscribed_apps?subscribed_fields=${encodeURIComponent('messages,messaging_postbacks,messaging_seen,comments,live_comments,mentions')}&access_token=${encodeURIComponent(token)}`,
+    ];
+    for (const url of fbTargets) {
+      try {
+        const response = await fetchWithTimeout(
+          url,
+          { method: 'POST', headers: { Authorization: `Bearer ${token}` } },
+          10000
+        );
+        if (response.ok) return;
+        const body = await response.text();
+        console.warn('[META_UNIFIED_SUBSCRIBE_WARN]', response.status, body);
+      } catch (err) {
+        console.warn('[META_UNIFIED_SUBSCRIBE_ERROR]', err);
+      }
+    }
+    return;
+  }
 
   const fields =
     'messages,messaging_postbacks,messaging_seen,comments,live_comments,mentions';
@@ -175,25 +210,34 @@ export default async function handler(req: any, res: any) {
       return res.status(405).send('Method Not Allowed');
     }
 
+    const metaAppId = String(process.env.INSTAGRAM_APP_ID || META_APP_ID).trim();
+    const metaAppSecret = String(process.env.INSTAGRAM_APP_SECRET || META_APP_SECRET).trim();
+    const oauthStateSecret = String(
+      process.env.AUTH_SESSION_SECRET || process.env.INSTAGRAM_APP_SECRET || OAUTH_STATE_SECRET
+    ).trim();
+    const loginConfigId = String(process.env.INSTAGRAM_LOGIN_CONFIG_ID || '').trim();
+
     // This gives us a direct way to verify that the callback function itself
     // can boot on Vercel without consuming a one-time Instagram OAuth code.
     if (String(req.query?.health || '') === '1') {
       return res.status(200).json({
         ok: true,
         callbackRuntime: 'ready',
-        instagramAppConfigured: Boolean(META_APP_ID && META_APP_SECRET),
-        stateSecretConfigured: Boolean(OAUTH_STATE_SECRET),
+        instagramAppConfigured: Boolean(metaAppId && metaAppSecret),
+        unifiedLoginConfigured: Boolean(loginConfigId),
+        loginMode: loginConfigId ? 'facebook_unified' : 'instagram_login',
+        stateSecretConfigured: Boolean(oauthStateSecret),
         supabaseConfigured: Boolean(SUPABASE_URL),
         storageMode: 'supabase-edge-function',
         redirectUri: getRedirectUri(req),
       });
     }
 
-    if (!META_APP_ID || !META_APP_SECRET) {
+    if (!metaAppId || !metaAppSecret) {
       return renderError(res, 'Instagram OAuth server credentials are missing.', 503);
     }
 
-    if (!OAUTH_STATE_SECRET) {
+    if (!oauthStateSecret) {
       return renderError(res, 'Instagram OAuth session secret is missing.', 503);
     }
 
@@ -206,7 +250,7 @@ export default async function handler(req: any, res: any) {
       );
     }
 
-    const verifiedState = verifyInstagramOAuthState(state, OAUTH_STATE_SECRET);
+    const verifiedState = verifyInstagramOAuthState(state, oauthStateSecret);
     if (!verifiedState) {
       return renderError(
         res,
@@ -221,113 +265,294 @@ export default async function handler(req: any, res: any) {
     const workspaceId = verifiedState.workspaceId;
     const redirectUri = getRedirectUri(req);
 
-    let shortToken = '';
-    let longToken = '';
+    let accessToken = '';
     let igUserId = '';
-
-    try {
-      const form = new URLSearchParams();
-      form.set('client_id', META_APP_ID);
-      form.set('client_secret', META_APP_SECRET);
-      form.set('grant_type', 'authorization_code');
-      form.set('redirect_uri', redirectUri);
-      form.set('code', String(code));
-
-      const tokenRes = await fetchWithTimeout(
-        'https://api.instagram.com/oauth/access_token',
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: form.toString(),
-        },
-        15000
-      );
-
-      if (!tokenRes.ok) {
-        const body = await tokenRes.text();
-        console.error('[INSTAGRAM_TOKEN_EXCHANGE_FAILED]', tokenRes.status, body);
-        return renderError(
-          res,
-          'Meta could not complete the Instagram token exchange. Please connect Instagram again.'
-        );
-      }
-
-      const tokenData: any = await tokenRes.json();
-      shortToken = sanitizeAccessToken(tokenData?.access_token);
-      igUserId = tokenData?.user_id ? String(tokenData.user_id) : '';
-    } catch (err) {
-      console.error('[INSTAGRAM_TOKEN_EXCHANGE_ERROR]', err);
-      return renderError(res, 'Instagram token exchange failed unexpectedly.');
-    }
-
-    if (!shortToken) {
-      return renderError(res, 'Meta did not return a valid Instagram access token.');
-    }
-
-    try {
-      const longParams = new URLSearchParams({
-        grant_type: 'ig_exchange_token',
-        client_secret: META_APP_SECRET,
-        access_token: shortToken,
-      });
-
-      const longRes = await fetchWithTimeout(
-        `https://graph.instagram.com/access_token?${longParams.toString()}`,
-        {},
-        15000
-      );
-
-      if (longRes.ok) {
-        const longData: any = await longRes.json();
-        longToken = sanitizeAccessToken(longData?.access_token);
-      } else {
-        const body = await longRes.text();
-        console.warn('[INSTAGRAM_LONG_TOKEN_WARN]', longRes.status, body);
-      }
-    } catch (err) {
-      console.warn('[INSTAGRAM_LONG_TOKEN_ERROR]', err);
-    }
-
-    const accessToken = sanitizeAccessToken(longToken || shortToken);
-
-    let username = '';
     let igScopedId = '';
+    let fbPageId = '';
+    let username = '';
     let profilePicUrl = '';
     let followersCount = 0;
+    let tokenExpiresAt = new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString();
+    let resolvedProvider: 'facebook' | 'instagram' = loginConfigId ? 'facebook' : 'instagram';
 
-    try {
-      const meParams = new URLSearchParams({
-        fields: 'id,user_id,username,name,profile_picture_url,followers_count',
-        access_token: accessToken,
-      });
-
-      const meRes = await fetchWithTimeout(
-        `https://graph.instagram.com/v25.0/me?${meParams.toString()}`,
-        {
-          headers: { Authorization: `Bearer ${accessToken}` },
-        },
-        15000
-      );
-
-      if (!meRes.ok) {
-        const body = await meRes.text();
-        console.error('[INSTAGRAM_ME_FAILED]', meRes.status, body);
-        return renderError(res, 'Meta did not verify a professional Instagram account.');
+    if (loginConfigId) {
+      // Meta Unified Login (Facebook Login for Business with config_id)
+      let userShortToken = '';
+      let userLongToken = '';
+      try {
+        const tokenParams = new URLSearchParams({
+          client_id: metaAppId,
+          client_secret: metaAppSecret,
+          redirect_uri: redirectUri,
+          code: String(code),
+        });
+        const tokenRes = await fetchWithTimeout(
+          `https://graph.facebook.com/v22.0/oauth/access_token?${tokenParams.toString()}`,
+          {},
+          15000
+        );
+        if (!tokenRes.ok) {
+          const body = await tokenRes.text();
+          console.error('[META_UNIFIED_TOKEN_EXCHANGE_FAILED]', tokenRes.status, body);
+          return renderError(
+            res,
+            'Meta could not complete the Unified Login token exchange. Please connect Instagram again.'
+          );
+        }
+        const tokenData: any = await tokenRes.json();
+        userShortToken = sanitizeAccessToken(tokenData?.access_token);
+        if (Number.isFinite(Number(tokenData?.expires_in)) && Number(tokenData.expires_in) > 0) {
+          tokenExpiresAt = new Date(Date.now() + Number(tokenData.expires_in) * 1000).toISOString();
+        }
+      } catch (err) {
+        console.error('[META_UNIFIED_TOKEN_EXCHANGE_ERROR]', err);
+        return renderError(res, 'Meta Unified Login token exchange failed unexpectedly.');
       }
 
-      const me: any = await meRes.json();
-      igUserId = String(me?.user_id || me?.id || igUserId);
-      igScopedId = String(me?.id || '');
-      username = String(me?.username || '').trim();
-      profilePicUrl = String(me?.profile_picture_url || '').trim();
-      followersCount = Number(me?.followers_count || 0);
-    } catch (err) {
-      console.error('[INSTAGRAM_ME_ERROR]', err);
-      return renderError(res, 'Could not read the Instagram account profile from Meta.');
-    }
+      if (!userShortToken) {
+        return renderError(res, 'Meta did not return a valid access token.');
+      }
 
-    if (!igUserId || !username) {
-      return renderError(res, 'Meta did not return a verified Instagram professional account.');
+      try {
+        const longParams = new URLSearchParams({
+          grant_type: 'fb_exchange_token',
+          client_id: metaAppId,
+          client_secret: metaAppSecret,
+          fb_exchange_token: userShortToken,
+        });
+        const longRes = await fetchWithTimeout(
+          `https://graph.facebook.com/v22.0/oauth/access_token?${longParams.toString()}`,
+          {},
+          15000
+        );
+        if (longRes.ok) {
+          const longData: any = await longRes.json();
+          userLongToken = sanitizeAccessToken(longData?.access_token);
+          if (Number.isFinite(Number(longData?.expires_in)) && Number(longData.expires_in) > 0) {
+            tokenExpiresAt = new Date(Date.now() + Number(longData.expires_in) * 1000).toISOString();
+          }
+        } else {
+          const body = await longRes.text();
+          console.warn('[META_UNIFIED_LONG_TOKEN_WARN]', longRes.status, body);
+        }
+      } catch (err) {
+        console.warn('[META_UNIFIED_LONG_TOKEN_ERROR]', err);
+      }
+
+      const graphToken = sanitizeAccessToken(userLongToken || userShortToken);
+
+      try {
+        const accountsParams = new URLSearchParams({
+          fields: 'id,name,access_token,instagram_business_account{id,ig_id,username,name,profile_picture_url,followers_count}',
+          limit: '100',
+          access_token: graphToken,
+        });
+        const accountsRes = await fetchWithTimeout(
+          `https://graph.facebook.com/v22.0/me/accounts?${accountsParams.toString()}`,
+          { headers: { Authorization: `Bearer ${graphToken}` } },
+          15000
+        );
+
+        let pages: any[] = [];
+        if (accountsRes.ok) {
+          const accountsData: any = await accountsRes.json();
+          pages = Array.isArray(accountsData?.data) ? accountsData.data : [];
+        } else {
+          const body = await accountsRes.text();
+          console.warn('[META_UNIFIED_ACCOUNTS_WARN]', accountsRes.status, body);
+        }
+
+        if (!pages.length) {
+          const meAccountsParams = new URLSearchParams({
+            fields: 'id,name,accounts{id,name,access_token,instagram_business_account{id,ig_id,username,name,profile_picture_url,followers_count}}',
+            access_token: graphToken,
+          });
+          const meAccountsRes = await fetchWithTimeout(
+            `https://graph.facebook.com/v22.0/me?${meAccountsParams.toString()}`,
+            { headers: { Authorization: `Bearer ${graphToken}` } },
+            15000
+          );
+          if (meAccountsRes.ok) {
+            const meData: any = await meAccountsRes.json();
+            pages = Array.isArray(meData?.accounts?.data) ? meData.accounts.data : [];
+          }
+        }
+
+        const linkedPages = pages.filter((p: any) => p?.instagram_business_account?.id);
+        const chosenPage = verifiedState.target
+          ? linkedPages.find((p: any) => {
+              const ig = p.instagram_business_account;
+              return verifiedState.target!.ids.some(
+                (id) => id === String(ig?.id || '') || id === String(ig?.ig_id || '')
+              );
+            }) || linkedPages[0]
+          : linkedPages[0];
+
+        if (chosenPage?.instagram_business_account) {
+          const ig = chosenPage.instagram_business_account;
+          igUserId = String(ig.id || '').trim();
+          igScopedId = String(ig.ig_id || ig.id || '').trim();
+          fbPageId = String(chosenPage.id || '').trim();
+          username = String(ig.username || '').trim();
+          profilePicUrl = String(ig.profile_picture_url || '').trim();
+          followersCount = Number(ig.followers_count || 0);
+          accessToken = sanitizeAccessToken(chosenPage.access_token) || graphToken;
+
+          if (!username && igUserId) {
+            const igProfileParams = new URLSearchParams({
+              fields: 'id,ig_id,username,name,profile_picture_url,followers_count',
+              access_token: accessToken,
+            });
+            const igProfileRes = await fetchWithTimeout(
+              `https://graph.facebook.com/v22.0/${encodeURIComponent(igUserId)}?${igProfileParams.toString()}`,
+              { headers: { Authorization: `Bearer ${accessToken}` } },
+              15000
+            );
+            if (igProfileRes.ok) {
+              const igProfile: any = await igProfileRes.json();
+              igScopedId = String(igProfile?.ig_id || igProfile?.id || igScopedId);
+              username = String(igProfile?.username || username).trim();
+              profilePicUrl = String(igProfile?.profile_picture_url || profilePicUrl).trim();
+              followersCount = Number(igProfile?.followers_count ?? followersCount);
+            }
+          }
+        } else {
+          // Fallback if the config issued an Instagram-scoped token readable via graph.instagram.com
+          const meParams = new URLSearchParams({
+            fields: 'id,user_id,username,name,profile_picture_url,followers_count',
+            access_token: graphToken,
+          });
+          const meRes = await fetchWithTimeout(
+            `https://graph.instagram.com/v25.0/me?${meParams.toString()}`,
+            { headers: { Authorization: `Bearer ${graphToken}` } },
+            15000
+          );
+          if (meRes.ok) {
+            const me: any = await meRes.json();
+            igUserId = String(me?.user_id || me?.id || '').trim();
+            igScopedId = String(me?.id || '').trim();
+            username = String(me?.username || '').trim();
+            profilePicUrl = String(me?.profile_picture_url || '').trim();
+            followersCount = Number(me?.followers_count || 0);
+            accessToken = graphToken;
+            resolvedProvider = 'instagram';
+          }
+        }
+      } catch (err) {
+        console.error('[META_UNIFIED_PROFILE_ERROR]', err);
+        return renderError(res, 'Could not load your Instagram Business account from Meta.');
+      }
+
+      if (!igUserId || !username) {
+        return renderError(
+          res,
+          'No Instagram Business Account linked to a Facebook Page was returned. Link your Instagram Professional account to a Facebook Page and grant page & messaging permissions during Meta login.'
+        );
+      }
+    } else {
+      // Standard Instagram Login OAuth path (backward compatible default)
+      let shortToken = '';
+      let longToken = '';
+
+      try {
+        const form = new URLSearchParams();
+        form.set('client_id', metaAppId);
+        form.set('client_secret', metaAppSecret);
+        form.set('grant_type', 'authorization_code');
+        form.set('redirect_uri', redirectUri);
+        form.set('code', String(code));
+
+        const tokenRes = await fetchWithTimeout(
+          'https://api.instagram.com/oauth/access_token',
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: form.toString(),
+          },
+          15000
+        );
+
+        if (!tokenRes.ok) {
+          const body = await tokenRes.text();
+          console.error('[INSTAGRAM_TOKEN_EXCHANGE_FAILED]', tokenRes.status, body);
+          return renderError(
+            res,
+            'Meta could not complete the Instagram token exchange. Please connect Instagram again.'
+          );
+        }
+
+        const tokenData: any = await tokenRes.json();
+        shortToken = sanitizeAccessToken(tokenData?.access_token);
+        igUserId = tokenData?.user_id ? String(tokenData.user_id) : '';
+      } catch (err) {
+        console.error('[INSTAGRAM_TOKEN_EXCHANGE_ERROR]', err);
+        return renderError(res, 'Instagram token exchange failed unexpectedly.');
+      }
+
+      if (!shortToken) {
+        return renderError(res, 'Meta did not return a valid Instagram access token.');
+      }
+
+      try {
+        const longParams = new URLSearchParams({
+          grant_type: 'ig_exchange_token',
+          client_secret: metaAppSecret,
+          access_token: shortToken,
+        });
+
+        const longRes = await fetchWithTimeout(
+          `https://graph.instagram.com/access_token?${longParams.toString()}`,
+          {},
+          15000
+        );
+
+        if (longRes.ok) {
+          const longData: any = await longRes.json();
+          longToken = sanitizeAccessToken(longData?.access_token);
+        } else {
+          const body = await longRes.text();
+          console.warn('[INSTAGRAM_LONG_TOKEN_WARN]', longRes.status, body);
+        }
+      } catch (err) {
+        console.warn('[INSTAGRAM_LONG_TOKEN_ERROR]', err);
+      }
+
+      accessToken = sanitizeAccessToken(longToken || shortToken);
+
+      try {
+        const meParams = new URLSearchParams({
+          fields: 'id,user_id,username,name,profile_picture_url,followers_count',
+          access_token: accessToken,
+        });
+
+        const meRes = await fetchWithTimeout(
+          `https://graph.instagram.com/v25.0/me?${meParams.toString()}`,
+          {
+            headers: { Authorization: `Bearer ${accessToken}` },
+          },
+          15000
+        );
+
+        if (!meRes.ok) {
+          const body = await meRes.text();
+          console.error('[INSTAGRAM_ME_FAILED]', meRes.status, body);
+          return renderError(res, 'Meta did not verify a professional Instagram account.');
+        }
+
+        const me: any = await meRes.json();
+        igUserId = String(me?.user_id || me?.id || igUserId);
+        igScopedId = String(me?.id || '');
+        username = String(me?.username || '').trim();
+        profilePicUrl = String(me?.profile_picture_url || '').trim();
+        followersCount = Number(me?.followers_count || 0);
+      } catch (err) {
+        console.error('[INSTAGRAM_ME_ERROR]', err);
+        return renderError(res, 'Could not read the Instagram account profile from Meta.');
+      }
+
+      if (!igUserId || !username) {
+        return renderError(res, 'Meta did not return a verified Instagram professional account.');
+      }
     }
 
     if (verifiedState.target && !verifiedState.target.ids.some(id => id === igUserId || id === igScopedId)) {
@@ -343,13 +568,21 @@ export default async function handler(req: any, res: any) {
         `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(username)}`,
       followers_count: followersCount,
       access_token: accessToken,
-      token_expires_at: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString(),
+      token_expires_at: tokenExpiresAt,
       connected_at: new Date().toISOString(),
       status: 'connected',
     };
 
     try {
-      const savedWorkspace = await persistInstagramAccount(workspaceId, account, verifiedState.ownerId, new Date(verifiedState.ts).toISOString(), Boolean(verifiedState.target));
+      const savedWorkspace = await persistInstagramAccount(
+        workspaceId,
+        account,
+        verifiedState.ownerId,
+        new Date(verifiedState.ts).toISOString(),
+        Boolean(verifiedState.target),
+        metaAppSecret,
+        { loginProvider: resolvedProvider, igUserId, fbPageId }
+      );
       if (verifiedState.ownerId) res.setHeader('Set-Cookie',`autoreply_active_workspace=${encodeURIComponent(savedWorkspace)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=31536000`);
     } catch (err: any) {
       console.error('[INSTAGRAM_PERSIST_FAILED]', err);
@@ -363,7 +596,7 @@ export default async function handler(req: any, res: any) {
 
     // Webhook delivery is required for DM automation. Finish the subscription
     // before completing OAuth so a serverless invocation cannot terminate it early.
-    await subscribeInstagramApp(igUserId, accessToken);
+    await subscribeInstagramApp(igUserId, accessToken, resolvedProvider, fbPageId);
 
     const safeUsername = escapeHtml(username);
     const safeProfilePic = escapeHtml(profilePicUrl || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(username)}`);

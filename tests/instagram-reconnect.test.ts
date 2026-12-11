@@ -150,3 +150,80 @@ test('Meta cancellation is escaped in the page and in popup feedback', async () 
   assert.ok(!res.body.includes('<script>attack()'));
   assert.match(res.body, /\\u003c\/script>/); assert.match(res.body, /href="\/settings"/);
 });
+test('Unified Login uses Facebook dialog oauth when INSTAGRAM_LOGIN_CONFIG_ID is set', async () => {
+  process.env.INSTAGRAM_LOGIN_CONFIG_ID = '1189932556915990';
+  try {
+    globalThis.fetch = async (url: any) => {
+      if (String(url).includes('/auth/')) return json({ id: owner });
+      throw new Error('Unexpected fetch in Unified Login start test');
+    };
+    const res = response();
+    await start({ method: 'GET', query: { intent: 'connect' }, headers: { host: 'insta-dm-2-0.vercel.app', authorization: 'Bearer verified-session' } }, res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.loginMode, 'facebook_unified');
+    const url = new URL(res.body.url);
+    assert.equal(url.origin + url.pathname, 'https://www.facebook.com/dialog/oauth');
+    assert.equal(url.searchParams.get('client_id'), 'test-app');
+    assert.equal(url.searchParams.get('config_id'), '1189932556915990');
+    assert.equal(url.searchParams.get('response_type'), 'code');
+    assert.equal(url.searchParams.get('redirect_uri'), 'https://insta-dm-2-0.vercel.app/api/auth/instagram/callback');
+    assert.ok(verify(url.searchParams.get('state'), secret));
+  } finally {
+    delete process.env.INSTAGRAM_LOGIN_CONFIG_ID;
+  }
+});
+test('Unified Login callback exchanges code via graph.facebook.com and persists linked IG Business Account', async () => {
+  process.env.INSTAGRAM_LOGIN_CONFIG_ID = '1189932556915990';
+  try {
+    const writes: any[] = [];
+    const urls: string[] = [];
+    globalThis.fetch = async (url: any, init?: any) => {
+      const value = String(url);
+      urls.push(value);
+      if (value.startsWith('https://graph.facebook.com/v22.0/oauth/access_token?') && value.includes('code=unified-code')) {
+        return json({ access_token: 'fb-short-token', expires_in: 3600 });
+      }
+      if (value.startsWith('https://graph.facebook.com/v22.0/oauth/access_token?') && value.includes('grant_type=fb_exchange_token')) {
+        return json({ access_token: 'fb-long-user-token', expires_in: 5184000 });
+      }
+      if (value.startsWith('https://graph.facebook.com/v22.0/me/accounts?')) {
+        return json({
+          data: [{
+            id: 'page_998877',
+            name: 'ReplyCart Store Page',
+            access_token: 'page-access-token',
+            instagram_business_account: {
+              id: '17841477375204949',
+              ig_id: '27707792565582295',
+              username: 'expected_account',
+              profile_picture_url: 'https://cdn.example.test/pic.jpg',
+              followers_count: 1520,
+            },
+          }],
+        });
+      }
+      if (value.includes('instagram-account-store')) {
+        writes.push(JSON.parse(init.body));
+        return json({ ok: true, workspaceId: workspace });
+      }
+      if (value.startsWith('https://graph.facebook.com/v22.0/page_998877/subscribed_apps?')) {
+        return json({ success: true });
+      }
+      throw new Error('Unexpected fetch URL in Unified Login callback test: ' + value);
+    };
+    const res = response();
+    await callback(
+      { method: 'GET', query: { code: 'unified-code', state: sign(workspace, owner, secret) }, headers: { host: 'insta-dm-2-0.vercel.app' } },
+      res
+    );
+    assert.equal(res.statusCode, 200);
+    assert.equal(writes.length, 1);
+    assert.equal(writes[0].loginProvider, 'facebook');
+    assert.equal(writes[0].igUserId, '17841477375204949');
+    assert.equal(writes[0].fbPageId, 'page_998877');
+    assert.equal(writes[0].accessToken, 'page-access-token');
+    assert.ok(urls.some((u) => u.startsWith('https://graph.facebook.com/v22.0/page_998877/subscribed_apps?')));
+  } finally {
+    delete process.env.INSTAGRAM_LOGIN_CONFIG_ID;
+  }
+});

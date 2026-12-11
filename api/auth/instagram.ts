@@ -147,6 +147,24 @@ export default async function handler(req: any, res: any) {
     }
     const redirectUri = getRedirectUri(req);
     const state = createInstagramOAuthState(workspaceId, authenticatedUid, stateSecret, target);
+    const loginConfigId = cleanEnv('INSTAGRAM_LOGIN_CONFIG_ID');
+
+    if (loginConfigId) {
+      const unifiedParams = new URLSearchParams({
+        client_id: appId,
+        config_id: loginConfigId,
+        response_type: 'code',
+        redirect_uri: redirectUri,
+        state,
+      });
+
+      return res.status(200).json({
+        ok: true,
+        url: `https://www.facebook.com/dialog/oauth?${unifiedParams.toString()}`,
+        redirectUri,
+        loginMode: 'facebook_unified',
+      });
+    }
 
     const scopes = [
       'instagram_business_basic',
@@ -168,6 +186,7 @@ export default async function handler(req: any, res: any) {
       ok: true,
       url: `https://www.instagram.com/oauth/authorize?${params.toString()}`,
       redirectUri,
+      loginMode: 'instagram_login',
     });
   } catch (error: any) {
     console.error('[INSTAGRAM_OAUTH_START_FAILED]', error);

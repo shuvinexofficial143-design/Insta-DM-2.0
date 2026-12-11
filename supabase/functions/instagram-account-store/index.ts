@@ -58,7 +58,78 @@ async function verifyAdminRelay(req: Request, action: string, jwt: string): Prom
   return crypto.subtle.verify("HMAC", key, Uint8Array.from(signature.match(/.{2}/g)!, value=>parseInt(value,16)), encoder.encode(`${action}\n${jwt}\n${timestamp}`));
 }
 
-async function readInstagramProfile(accessToken: string) {
+async function readFacebookInstagramProfile(accessToken: string, requestedIgUserId = "", requestedFbPageId = "") {
+  const fields = "id,ig_id,username,name,profile_picture_url,followers_count,follows_count,media_count";
+  if (requestedIgUserId && /^\d+$/.test(requestedIgUserId)) {
+    const params = new URLSearchParams({ fields, access_token: accessToken });
+    const response = await fetch(
+      `https://graph.facebook.com/v22.0/${encodeURIComponent(requestedIgUserId)}?${params.toString()}`,
+      { headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(8000) }
+    );
+    if (response.ok) {
+      const ig: any = await response.json().catch(() => null);
+      if (ig?.id && ig?.username) {
+        return {
+          id: String(ig.ig_id || ig.id),
+          user_id: String(ig.id),
+          username: String(ig.username).trim(),
+          name: String(ig.name || "").trim(),
+          profile_picture_url: String(ig.profile_picture_url || "").trim(),
+          followers_count: Number(ig.followers_count || 0),
+          follows_count: Number(ig.follows_count || 0),
+          media_count: Number(ig.media_count || 0),
+          account_type: "BUSINESS",
+          fb_page_id: requestedFbPageId || "",
+          login_provider: "facebook",
+        };
+      }
+    }
+  }
+
+  const accParams = new URLSearchParams({
+    fields: `id,name,access_token,instagram_business_account{${fields}}`,
+    limit: "100",
+    access_token: accessToken,
+  });
+  const accRes = await fetch(
+    `https://graph.facebook.com/v22.0/me/accounts?${accParams.toString()}`,
+    { headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(8000) }
+  );
+  if (!accRes.ok) {
+    const body = await accRes.text();
+    console.error("[IG_STORE_FB_META_VERIFY_FAILED]", accRes.status, body);
+    throw new Error("Meta Unified Login token could not verify an Instagram Business account");
+  }
+  const accData: any = await accRes.json().catch(() => ({}));
+  const pages = Array.isArray(accData?.data) ? accData.data : [];
+  const linked = pages.find((p: any) =>
+    p?.instagram_business_account?.id &&
+    (!requestedIgUserId || String(p.instagram_business_account.id) === requestedIgUserId)
+  ) || pages.find((p: any) => p?.instagram_business_account?.id);
+
+  const ig = linked?.instagram_business_account;
+  if (!ig?.id || !ig?.username) {
+    throw new Error("Instagram Business account details are incomplete");
+  }
+  return {
+    id: String(ig.ig_id || ig.id),
+    user_id: String(ig.id),
+    username: String(ig.username).trim(),
+    name: String(ig.name || "").trim(),
+    profile_picture_url: String(ig.profile_picture_url || "").trim(),
+    followers_count: Number(ig.followers_count || 0),
+    follows_count: Number(ig.follows_count || 0),
+    media_count: Number(ig.media_count || 0),
+    account_type: "BUSINESS",
+    fb_page_id: String(linked?.id || requestedFbPageId || ""),
+    login_provider: "facebook",
+  };
+}
+
+async function readInstagramProfile(accessToken: string, loginProvider = "instagram", requestedIgUserId = "", requestedFbPageId = "") {
+  if (loginProvider === "facebook") {
+    return readFacebookInstagramProfile(accessToken, requestedIgUserId, requestedFbPageId);
+  }
   const params = new URLSearchParams({
     fields: "id,user_id,username,name,profile_picture_url,followers_count,follows_count,media_count,account_type",
     access_token: accessToken,
@@ -89,7 +160,35 @@ async function readInstagramProfile(accessToken: string) {
   return profile;
 }
 
-async function ensureWebhookSubscription(accessToken: string, igUserId: string) {
+async function ensureWebhookSubscription(accessToken: string, igUserId: string, loginProvider = "instagram", fbPageId = "") {
+  if (loginProvider === "facebook") {
+    const fbTargets = [
+      ...(fbPageId ? [`https://graph.facebook.com/v22.0/${encodeURIComponent(fbPageId)}/subscribed_apps`] : []),
+      `https://graph.facebook.com/v22.0/${encodeURIComponent(igUserId)}/subscribed_apps`,
+    ];
+    for (const endpoint of fbTargets) {
+      const fbFields = endpoint.includes(`/${encodeURIComponent(fbPageId || "__none__")}/`)
+        ? "messages,messaging_postbacks,messaging_seen,feed"
+        : "messages,messaging_postbacks,messaging_seen,comments,live_comments,mentions";
+      const params = new URLSearchParams({ subscribed_fields: fbFields, access_token: accessToken });
+      try {
+        const response = await fetch(`${endpoint}?${params.toString()}`, {
+          method: "POST",
+          signal: AbortSignal.timeout(8000),
+          headers: { Authorization: `Bearer ${accessToken}` },
+        });
+        const body: any = await response.json().catch(() => null);
+        if (response.ok && (body?.success === true || body?.data)) {
+          console.log("[META_UNIFIED_WEBHOOK_SUBSCRIPTION_OK]", { igUserId, fbPageId });
+          return true;
+        }
+      } catch {
+        // try next target
+      }
+    }
+    return false;
+  }
+
   const fields = "messages,messaging_postbacks,messaging_seen,comments,live_comments,mentions";
   const targets = [
     `https://graph.instagram.com/v25.0/${encodeURIComponent(igUserId)}/subscribed_apps`,
@@ -152,7 +251,7 @@ function normalizeMediaItem(item: any, forcedKind?: "STORY") {
   };
 }
 
-async function fetchInstagramMedia(accessToken: string, kind: "comment" | "story", igUserId = "me") {
+async function fetchInstagramMedia(accessToken: string, kind: "comment" | "story", igUserId = "me", loginProvider = "instagram") {
   const endpoint = kind === "story" ? "stories" : "media";
   const fields =
     kind === "story"
@@ -165,7 +264,10 @@ async function fetchInstagramMedia(accessToken: string, kind: "comment" | "story
     limit: "50",
   });
 
-  const url = `https://graph.instagram.com/v25.0/${encodeURIComponent(igUserId)}/${endpoint}?${params.toString()}`;
+  const graphBase = loginProvider === "facebook"
+    ? "https://graph.facebook.com/v22.0"
+    : "https://graph.instagram.com/v25.0";
+  const url = `${graphBase}/${encodeURIComponent(igUserId)}/${endpoint}?${params.toString()}`;
   let response: Response | null = null;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -923,11 +1025,13 @@ Deno.serve(async (req: Request) => {
       // Self-heal Meta webhook delivery whenever the authenticated dashboard
       // loads Instagram media. This does not sit in the incoming-DM reply path.
       const igUserId = String(account?.ig_user_id || "").trim();
+      const loginProvider = String(account?.login_provider || "instagram");
+      const fbPageId = String(account?.fb_page_id || "");
       if (igUserId) {
-        await ensureWebhookSubscription(accessToken, igUserId);
+        await ensureWebhookSubscription(accessToken, igUserId, loginProvider, fbPageId);
       }
 
-      const items = await fetchInstagramMedia(accessToken, kind, igUserId || "me");
+      const items = await fetchInstagramMedia(accessToken, kind, igUserId || "me", loginProvider);
 
       return reply(200, {
         ok: true,
@@ -962,7 +1066,10 @@ Deno.serve(async (req: Request) => {
       let response: Response;
       try {
         // Never retry an ambiguous message write: Meta may already have accepted it.
-        response = await fetch("https://graph.instagram.com/v25.0/me/messages", {
+        const msgEndpoint = account?.login_provider === "facebook"
+          ? `https://graph.facebook.com/v22.0/${encodeURIComponent(String(account.fb_page_id || account.ig_user_id || "me"))}/messages`
+          : "https://graph.instagram.com/v25.0/me/messages";
+        response = await fetch(msgEndpoint, {
           method:"POST", headers:{"Content-Type":"application/json",Authorization:`Bearer ${account.access_token}`},
           body:JSON.stringify({recipient:{id:recipientId},message:{text}}),signal:AbortSignal.timeout(12000),
         });
@@ -990,7 +1097,10 @@ Deno.serve(async (req: Request) => {
         return reply(400, { ok: false, error: "Instagram access token is missing" });
       }
 
-      const me = await readInstagramProfile(accessToken);
+      const loginProvider = payload?.loginProvider === "facebook" ? "facebook" : "instagram";
+      const requestedIgUserId = String(payload?.igUserId || "").trim();
+      const requestedFbPageId = String(payload?.fbPageId || "").trim();
+      const me = await readInstagramProfile(accessToken, loginProvider, requestedIgUserId, requestedFbPageId);
       const now = new Date();
       const account = {
         id: "primary",
@@ -1005,6 +1115,8 @@ Deno.serve(async (req: Request) => {
         following_count: Number(me?.follows_count || 0),
         media_count: Number(me?.media_count || 0),
         account_type: String(me?.account_type || "").trim(),
+        login_provider: String(me?.login_provider || loginProvider),
+        ...(me?.fb_page_id || requestedFbPageId ? { fb_page_id: String(me?.fb_page_id || requestedFbPageId) } : {}),
         access_token: accessToken,
         token_expires_at: new Date(
           now.getTime() + 60 * 24 * 60 * 60 * 1000
@@ -1090,15 +1202,17 @@ Deno.serve(async (req: Request) => {
       const accessToken = String(account?.access_token || "").trim();
 
       let webhookSubscribed = false;
+      const loginProvider = String(account?.login_provider || "instagram");
+      const fbPageId = String(account?.fb_page_id || "");
       if (account?.ig_user_id && accessToken) {
-        webhookSubscribed = await ensureWebhookSubscription(accessToken, String(account.ig_user_id));
+        webhookSubscribed = await ensureWebhookSubscription(accessToken, String(account.ig_user_id), loginProvider, fbPageId);
       }
 
       // Refresh public professional-profile metrics on normal account load so
       // existing connections receive new fields without forcing reconnect.
       if (account?.username && accessToken) {
         try {
-          const me = await readInstagramProfile(accessToken);
+          const me = await readInstagramProfile(accessToken, loginProvider, String(account.ig_user_id || ""), fbPageId);
           account = {
             ...account,
             ig_user_id: String(me.user_id || me.id),
