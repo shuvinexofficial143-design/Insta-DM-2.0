@@ -80,7 +80,27 @@ export function personalizeBusinessPrompt(prompt: unknown, rawUsername: unknown)
   return `${source}\n\n# VERIFIED CUSTOMER PROFILE\nCustomer's Instagram username (verified from the connected Instagram conversation): @${verified}. Use their handle naturally when it helps the conversation; do not force it into every reply and do not mistake the numeric Instagram ID for a username.`;
 }
 
-export const DM_AI_MODEL = 'gpt-5.6-luna';
+export const DEFAULT_DM_AI_MODEL = 'gpt-6.2-sol';
+
+function cleanModelValue(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+export function resolveOpenAiModel(override?: unknown): string {
+  const explicit = cleanModelValue(override);
+  if (explicit) return explicit;
+  try {
+    const denoModel = cleanModelValue((globalThis as any)?.Deno?.env?.get?.('OPENAI_MODEL'));
+    if (denoModel) return denoModel;
+  } catch {}
+  try {
+    const nodeModel = typeof process !== 'undefined' ? cleanModelValue(process?.env?.OPENAI_MODEL) : '';
+    if (nodeModel) return nodeModel;
+  } catch {}
+  return DEFAULT_DM_AI_MODEL;
+}
+
+export const DM_AI_MODEL = resolveOpenAiModel();
 export const MAX_BUSINESS_PROMPT_CHARS = 180000;
 export const MAX_BUSINESS_PROMPT_BYTES = 240000;
 
@@ -101,6 +121,21 @@ export function customerAwareBusinessPrompt(value:unknown, username:unknown, fal
  return personalizeBusinessPrompt(structuredBusinessPrompt(value, fallback), username);
 }
 
-export function chatModelParams(maxVisibleTokens=600, model=DM_AI_MODEL, effort:'low'|'none'='low') {
- return {model,reasoning_effort:effort,max_completion_tokens:Math.max(4096,maxVisibleTokens+2048)};
+export function chatModelParams(maxVisibleTokens=600, model?:string, effort:'low'|'none'='low') {
+ const selectedModel = resolveOpenAiModel(model);
+ const visibleTokens = Number.isFinite(Number(maxVisibleTokens))
+  ? Math.max(1, Math.floor(Number(maxVisibleTokens)))
+  : 600;
+ const params: {
+  model: string;
+  max_completion_tokens: number;
+  reasoning_effort?: 'low' | 'none';
+ } = {
+  model: selectedModel,
+  max_completion_tokens: Math.max(4096, visibleTokens + 2048),
+ };
+ if (/^(?:gpt-(?:[5-9]|\d{2,})|o[1-9])/i.test(selectedModel)) {
+  params.reasoning_effort = effort;
+ }
+ return params;
 }

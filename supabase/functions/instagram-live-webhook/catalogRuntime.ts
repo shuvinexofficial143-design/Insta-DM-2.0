@@ -1,4 +1,4 @@
-import {DM_AI_MODEL,chatModelParams} from './openaiConfig.js';
+import {DM_AI_MODEL,resolveOpenAiModel,chatModelParams} from './openaiConfig.js';
 import {matchInstagramAdProduct,matchSharedInstagramMedia,type InstagramAdSource} from './adAttribution.js';
 import {customerFactsInstructions,customerFactValues,canonicalCustomerField,repeatedCustomerQuestion,customerDetailFallback,type CustomerFacts} from './customerFacts.js';
 import {selectSalesLayoutAI,renderSalesTemplate,formatConversationalSalesText} from './salesPresentation.ts';
@@ -427,11 +427,11 @@ export async function generateCatalogReply(options:{key:string;model?:string;sys
   while(size()>budget){const last=[...messages].reverse().find(m=>m.role==='tool'&&typeof m.content==='string'&&m.content.length>200);if(!last)throw Error('Input context budget exceeded.');last.content=last.content.slice(0,Math.max(100,Math.floor(last.content.length/2)));}
   const requestStarted=Date.now();
   const remaining=deadline-Date.now();if(remaining<500)throw Error('AI reply deadline reached. Please retry.');
-  // Luna permits Chat Completions function tools with reasoning_effort=none.
+  // GPT-6.2 Sol permits Chat Completions function tools with reasoning_effort=none.
   // The preceding structured customer-detail scan uses low reasoning.
   // A fast image-capable model reads printed labels; the existing sales model handles conversation.
   const vision=json&&messages.some(m=>Array.isArray(m.content)&&m.content.some((part:any)=>part?.type==='image_url'));
-  const modelArgs=vision?{model:'gpt-4o-mini',max_completion_tokens:500}:chatModelParams(json?600:(options.maxTokens||600),options.model||DM_AI_MODEL,json?'low':'none');
+  const modelArgs=vision?{model:'gpt-4o-mini',max_completion_tokens:500}:chatModelParams(json?600:(options.maxTokens||600),resolveOpenAiModel(options.model),json?'low':'none');
   if(vision){const parts=messages.flatMap(m=>Array.isArray(m.content)?m.content:[]).filter((x:any)=>x?.type==='image_url');console.log('[DM_VISION_REQUEST_DISPATCH]',{model:'gpt-4o-mini',imageCount:parts.length,inlineImageCount:parts.filter((x:any)=>String(x.image_url?.url||'').startsWith('data:image/')).length});}
   const response=await callFetch('https://api.openai.com/v1/chat/completions',{method:'POST',signal:options.signal?AbortSignal.any([options.signal,AbortSignal.timeout(Math.min(remaining,json?8500:(options.timeoutMs||10000)))]):AbortSignal.timeout(Math.min(remaining,json?8500:(options.timeoutMs||10000))),headers:{Authorization:'Bearer '+options.key,'Content-Type':'application/json'},body:JSON.stringify({...modelArgs,messages,...(json?{response_format:{type:'json_object'}}:{tools,tool_choice:'auto',parallel_tool_calls:false})})});
   const payload:any=await response.json().catch(()=>null);

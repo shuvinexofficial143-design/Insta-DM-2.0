@@ -1,5 +1,5 @@
 import {registerDmTurn,observeDmTurn,waitForDmTurn,claimDmTurn,finishDmTurn,watchDmTurn,dropUnstoredDmInput,type DmTurn} from './dmTurns.ts';
-import {DM_AI_MODEL,chatModelParams,customerAwareBusinessPrompt} from './openaiConfig.ts';
+import {DM_AI_MODEL,resolveOpenAiModel,chatModelParams,customerAwareBusinessPrompt} from './openaiConfig.ts';
 import {prepareInstagramImageForVision} from './imageVision.ts';
 import {scanCustomerFacts,scanConfiguredCustomerFields,customerFactValues,canonicalCustomerField,type CustomerFacts} from './customerFacts.ts';
 import {fetchConversationUsernames,cacheInstagramProfilePhoto} from './instagramProfiles.ts';
@@ -1643,7 +1643,7 @@ Deno.serve(async (req: Request) => {
       ),
       verifyTokenConfigured: Boolean(configuredVerifyToken),
       openaiConfigured: Boolean(cleanToken(Deno.env.get("OPENAI_API_KEY"))),
-      model: DM_AI_MODEL,
+      model: resolveOpenAiModel(),
     });
   }
 
@@ -2090,7 +2090,7 @@ Instagram DM style rules:
 - Match the customer's language/style when possible.
 - Call handoff_to_human when a person is requested, the business handoff rule is met, or staff must handle a question you cannot answer from the supplied business information. Never claim a handoff happened without calling the tool.
 - Automatic replies already sent in this conversation: ${Number(context.thread_automated_reply_count||0)}. Follow any conversation-reply handoff threshold in the business instructions.`;
-    const model = DM_AI_MODEL;
+    const model = resolveOpenAiModel();
 
     let selectedCatalog:any=null;
     let sendCatalog=false;

@@ -1,4 +1,4 @@
-import {DM_AI_MODEL,chatModelParams,customerAwareBusinessPrompt} from '../../supabase/functions/instagram-live-webhook/openaiConfig.js';
+import {DM_AI_MODEL,resolveOpenAiModel,chatModelParams,customerAwareBusinessPrompt} from '../../supabase/functions/instagram-live-webhook/openaiConfig.js';
 import {scanCustomerFacts} from '../../supabase/functions/instagram-live-webhook/customerFacts.js';
 import { createClient } from '@supabase/supabase-js';
 import { authenticatedWorkspace, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from '../../src/server/supabaseConfig.js';
@@ -7,7 +7,7 @@ import { typedFetch as httpFetch } from '../../src/server/typedFetch.js';
 import { enforceRateLimit, resolveAiIdentity } from '../_auth.js';
 import { simulateSandboxInteraction } from '../../src/server/sandboxSimulator.js';
 const OPENAI_API_KEY = String(process.env.OPENAI_API_KEY || '').trim();
-const OPENAI_MODEL = DM_AI_MODEL;
+const getOpenAiModel = () => resolveOpenAiModel();
 function cleanHistory(value: any): Array<{ role: 'user' | 'assistant'; content: string }> {
   if (!Array.isArray(value)) return [];
 
@@ -55,7 +55,7 @@ export default async function handler(req: any, res: any) {
   if (isHealthCheck) {
     return res.status(200).json({
       ok: true,
-      model: OPENAI_MODEL,
+      model: getOpenAiModel(),
       endpoint: '/api/openai/chat',
     });
   }
@@ -160,7 +160,7 @@ export default async function handler(req: any, res: any) {
       const previewHistory=cleanHistory(req.body.history);
       const sources=[...previewHistory.filter(m=>m.role==='user').map((m,i)=>({id:'preview-'+i,text:m.content,timestamp:new Date(i).toISOString()})),{id:'preview-current',text:input,timestamp:new Date().toISOString()}];
       const scanned=await scanCustomerFacts({key:OPENAI_API_KEY,sources,history:previewHistory,fetcher:httpFetch});
-      const result=await generateCatalogReply({customerFacts:scanned,key:OPENAI_API_KEY,model:OPENAI_MODEL,systemPrompt:customerAwareBusinessPrompt(req.body.systemInstruction,req.body.customerUsername||req.body.senderUsername||''),history:cleanHistory(req.body.history),text:input,images,postId:String(req.body?.postId||'').slice(0,200),catalog,catalogWarning:warning,timeoutMs:12000,maxTokens:250,fetcher:httpFetch});
+      const result=await generateCatalogReply({customerFacts:scanned,key:OPENAI_API_KEY,model:getOpenAiModel(),systemPrompt:customerAwareBusinessPrompt(req.body.systemInstruction,req.body.customerUsername||req.body.senderUsername||''),history:cleanHistory(req.body.history),text:input,images,postId:String(req.body?.postId||'').slice(0,200),catalog,catalogWarning:warning,timeoutMs:12000,maxTokens:250,fetcher:httpFetch});
       return res.status(200).json({ok:true,previewOnly:true,reply:result.handoff?'A human handoff would be requested.':result.text,catalog:result.catalog?{id:result.catalog.id,name:result.catalog.name,elements:result.catalog.elements,page:result.catalog.page,pages:result.catalog.pages,delivery_style:result.catalog.delivery_style,message_text:catalogMessage(result.catalog)}:null,warning:result.warning||warning,handoff:Boolean(result.handoff)});
     }catch(error:any){return res.status(error.status||503).json({ok:false,error:'AI preview could not be completed. Please retry.'});}
   }
@@ -203,7 +203,7 @@ export default async function handler(req: any, res: any) {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        ...chatModelParams(maxTokensForLength(req.body?.maxReplyLength)),
+        ...chatModelParams(maxTokensForLength(req.body?.maxReplyLength), getOpenAiModel()),
         messages: [
           { role: 'system', content: systemContent },
           ...history,
@@ -228,13 +228,13 @@ export default async function handler(req: any, res: any) {
     if (!reply) {
       return res.status(502).json({
         ok: false,
-        error: 'GPT-5.6 Luna returned an empty response.',
+        error: `${getOpenAiModel()} returned an empty response.`,
       });
     }
 
     return res.status(200).json({
       ok: true,
-      model: payload?.model || OPENAI_MODEL,
+      model: payload?.model || getOpenAiModel(),
       reply,
       usage: payload?.usage
         ? {

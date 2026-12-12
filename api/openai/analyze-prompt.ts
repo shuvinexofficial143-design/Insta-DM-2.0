@@ -1,8 +1,8 @@
-import {DM_AI_MODEL,chatModelParams} from '../../supabase/functions/instagram-live-webhook/openaiConfig.js';
+import {DM_AI_MODEL,resolveOpenAiModel,chatModelParams} from '../../supabase/functions/instagram-live-webhook/openaiConfig.js';
 import { typedFetch as httpFetch } from '../../src/server/typedFetch.js';
 import { enforceRateLimit, resolveAiIdentity } from '../_auth.js';
 const OPENAI_API_KEY = String(process.env.OPENAI_API_KEY || '').trim();
-const OPENAI_MODEL = DM_AI_MODEL;
+const getOpenAiModel = () => resolveOpenAiModel();
 
 type Analysis = {
   role_identity: {
@@ -278,7 +278,7 @@ async function analyzeWithOpenAI(prompt: string, fallback: Analysis): Promise<An
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        ...chatModelParams(3000),
+        ...chatModelParams(3000, getOpenAiModel()),
         response_format: { type: 'json_object' },
         messages: [
           {
@@ -367,7 +367,7 @@ export default async function handler(req: any, res: any) {
 
   return res.status(200).json({
     ok: true,
-    provider: aiAnalysis ? OPENAI_MODEL : 'local-structured-fallback',
+    provider: aiAnalysis ? getOpenAiModel() : 'local-structured-fallback',
     analysis: aiAnalysis || fallback,
   });
 }
