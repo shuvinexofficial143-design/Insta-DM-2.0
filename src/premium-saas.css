@@ -1,0 +1,22 @@
+/* Isolated premium frontend theme; no runtime or data changes. */
+:root{font-family:Inter,ui-sans-serif,system-ui,sans-serif;color:#182139}
+.workspace-sidebar{background:#fff!important;border-right:1px solid #e4e8f1!important;box-shadow:none!important}
+.workspace-sidebar:not(.is-collapsed){width:248px!important}
+.sidebar-brand{font-size:22px!important;letter-spacing:-.8px}
+.sidebar-menu button,.sidebar-account-links button{border-radius:9px!important;font-size:13px!important;min-height:42px!important}
+.sidebar-menu button[aria-current=page],.sidebar-account-links button[aria-current=page]{background:#eeedff!important;color:#5145cd!important;font-weight:700!important}
+.sidebar-menu button svg,.sidebar-account-links button svg{width:19px;height:19px;stroke-width:1.8}
+.sidebar-account{border:1px solid #e5e7ef!important;border-radius:12px!important;background:#fafaff!important}
+.sidebar-upgrade{background:#f5f3ff!important;border:1px solid #e7e2ff!important;border-radius:12px!important}
+.app-unified-theme{background:#f6f7fb!important}
+.premium-welcome{position:relative;display:flex;align-items:center;justify-content:space-between;gap:20px;overflow:hidden;background:linear-gradient(115deg,#24234f,#5145b8);color:white;padding:30px 32px;border-radius:18px;min-height:205px}
+.premium-kicker{display:inline-flex;align-items:center;gap:7px;font-size:10px;font-weight:700;letter-spacing:1.5px;color:#d8d5ff}
+.premium-welcome h2{font-size:clamp(23px,3vw,34px);font-weight:750;letter-spacing:-1.1px;margin:12px 0 8px;line-height:1.15}
+.premium-welcome p{font-size:14px;line-height:1.6;color:#e1dfff;max-width:490px}
+.premium-hero-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.premium-hero-actions button{display:flex;align-items:center;gap:8px;padding:11px 15px;border-radius:9px;background:white;color:#373078;font-size:13px;font-weight:700}
+.premium-hero-actions button+button{background:#ffffff18;color:white;border:1px solid #ffffff45}
+.premium-hero-art{width:32%;max-width:320px;flex-shrink:0}
+.dashboard-kpis>div,.dashboard-panels>section{box-shadow:0 2px 5px #19213a06!important;border-radius:14px!important}
+.dashboard-panels>section:last-child{grid-column:1/-1}
+@media(max-width:640px){.premium-welcome{padding:23px 20px;min-height:0}.premium-hero-art{display:none}.premium-hero-actions button{min-height:44px}.dashboard-panels>section:last-child{grid-column:auto}}
