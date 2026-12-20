@@ -61,8 +61,22 @@ export function extractInstagramButtons(response: unknown, enabled: boolean): { 
   if (!enabled) return { text: raw.replace(marker, '').trim(), buttons: [] };
   if (match) {
     const text = raw.replace(marker, '').replace(/\[\[IG_BUTTONS\]\][\s\S]*$/iu, '').replace(/\[\[\/?IG_BUTTONS\]\]/giu, '').trim();
-    try { return { text, buttons: normalizeInstagramButtons(JSON.parse(match[1])?.buttons) }; }
-    catch { return { text, buttons: [] }; }
+    const block = match[1].trim().replace(/^\x60\x60\x60(?:json)?\s*|\s*\x60\x60\x60$/giu, '');
+    let buttons: InstagramInteractiveButton[] = [];
+    try {
+      const parsed = JSON.parse(block);
+      buttons = normalizeInstagramButtons(Array.isArray(parsed) ? parsed : parsed?.buttons);
+    } catch {
+      // Recover only independently valid JSON objects; never guess URLs or payloads.
+      const recovered: unknown[] = [];
+      for (const candidate of block.matchAll(/\{(?:[^{}"\\]|"(?:[^"\\]|\\.)*")*\}/gu)) {
+        try { recovered.push(JSON.parse(candidate[0])); } catch { /* skip invalid object */ }
+      }
+      buttons = normalizeInstagramButtons(recovered);
+    }
+    if (buttons.length) return { text: text || 'Choose an option:', buttons };
+    const fallback = extractInstagramButtons(text, true);
+    return { text: fallback.text || (fallback.buttons.length ? 'Choose an option:' : 'Please let us know how we can help.'), buttons: fallback.buttons };
   }
   const lines = raw.split(/\r?\n/);
   const candidates: string[] = [];
