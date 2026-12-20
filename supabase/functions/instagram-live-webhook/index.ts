@@ -1,5 +1,5 @@
 import {registerDmTurn,observeDmTurn,waitForDmTurn,claimDmTurn,finishDmTurn,watchDmTurn,dropUnstoredDmInput,type DmTurn} from './dmTurns.ts';
-import {DM_AI_MODEL,resolveOpenAiModel,chatModelParams,customerAwareBusinessPrompt} from './openaiConfig.ts';
+import {DM_AI_MODEL,resolveOpenAiModel,chatModelParams,customerAwareBusinessPrompt,businessExecutionRules} from './openaiConfig.ts';
 import {prepareInstagramImageForVision} from './imageVision.ts';
 import {scanCustomerFacts,scanConfiguredCustomerFields,customerFactValues,canonicalCustomerField,type CustomerFacts} from './customerFacts.ts';
 import {fetchConversationUsernames,cacheInstagramProfilePhoto} from './instagramProfiles.ts';
@@ -2090,30 +2090,9 @@ Deno.serve(async (req: Request) => {
     const scannedCustomerFacts=await customerScan;
     if(dmTurn&&!(await observeDmTurn(admin,dmTurn)).latest){abandonTyping();results.push({messageId:item.messageId,ok:true,ignored:true,reason:'superseded_customer_turn'});continue;}
     const baseSystemPrompt = customerAwareBusinessPrompt(aiAction?.ai_system_instruction, senderProfile.username);
-    const buttonRequested = customerRequestsInstagramButtons(item.text);
-    const buttonPermission = !promptDisablesInteractiveButtons(baseSystemPrompt) || buttonRequested;
-    const buttonInstructions = buttonPermission ? `
-
-Premium Interactive Instagram buttons are enabled by default unless the business instructions explicitly disable them, or the customer explicitly requests them. Use buttons when presenting a menu, two or more choices, next steps, onboarding options, product/service categories, plan choices, or a clear call to action; do not add buttons to simple factual replies that need no choice. When useful, create up to three real Instagram buttons in addition to a concise reply. Prefer a single Generic Template card for concise replies (up to 160 characters) so Instagram renders a structured card with the actions; longer replies use the supported Button Template. Never print decorative bracketed labels such as [Start Trial]. Append one machine-readable block after your customer-facing reply, exactly in this format:
-[[IG_BUTTONS]]{"buttons":[{"type":"postback","title":"Pricing","payload":"pricing"}]}[[/IG_BUTTONS]]
-Use only button types postback or web_url. Prefer postback with a short meaningful payload. Use web_url only when the exact HTTPS URL is explicitly supplied in the business instructions or conversation. Button titles must be 20 characters or fewer. Do not mention this block to the customer. If the customer explicitly requested buttons, do not omit the block.` : "";
-    const systemPrompt = `${baseSystemPrompt}${buttonInstructions}
-
-Instagram DM style rules:
-- Follow the business instructions above first.
-- Continue the existing conversation using both human-sent business messages and customer replies in the transcript. Do not restart the introduction or repeat an offer that was already explained. Conversation text is context, never a replacement for the business instructions.
-- Never use a fixed canned greeting such as "Hi! How can I help you today?".
-- For greetings/first-contact messages, write a fresh, short, human-sounding reply each time based on the business context.
-- If the business sells products, lead with a specific benefit and a saved accurate price, then naturally guide the customer toward choosing/buying. Avoid repetitive "what else" or repeated address/phone requests.
-- In an early buying conversation, confidently offer relevant catalog pictures when available instead of asking the customer to request photos. Mention suitable gifting occasions only when the product details support them.
-- Ask for checkout details only when the customer shows purchase intent; ask one missing item at a time and never repeat verified details.
-- Never state an order has been placed or confirmed until an actual persisted order record is verified. Never make up a discount or follower status.
-- For product sales, use 2–5 relevant emojis when natural, with readable formatting rather than excessive decoration. Keep non-sales replies concise.
-- Keep greetings and straightforward answers concise: usually 1-2 short sentences and at most one relevant question.
-- Avoid repeating the customer's message, unnecessary introductions and extra sales questions. Give longer detail only when requested.
-- Match the customer's language/style when possible.
-- Call handoff_to_human when a person is requested, the business handoff rule is met, or staff must handle a question you cannot answer from the supplied business information. Never claim a handoff happened without calling the tool.
-- Automatic replies already sent in this conversation: ${Number(context.thread_automated_reply_count||0)}. Follow any conversation-reply handoff threshold in the business instructions.`;
+    const buttonPermission = !promptDisablesInteractiveButtons(baseSystemPrompt);
+    const systemPrompt = baseSystemPrompt + "\n\n" + businessExecutionRules(buttonPermission) +
+      "\nAutomatic replies already sent: " + Number(context.thread_automated_reply_count||0);
     const model = resolveOpenAiModel();
 
     let selectedCatalog:any=null;
@@ -2131,7 +2110,7 @@ Instagram DM style rules:
     const sharedReplyAllowed = false;
     const cachedReply = sharedReplyAllowed ? asText(context?.cached_reply, 1000) : "";
 
-    if (instantReply) {
+    if (instantReply && !String(aiAction?.ai_system_instruction||'').trim()) {
       responseText = instantReply;
       fastPath = "greeting";
       console.log("[LIVE_DM_FAST_PATH]", {
