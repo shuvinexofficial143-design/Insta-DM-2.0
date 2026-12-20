@@ -575,7 +575,11 @@ export async function generateCatalogReply(options:{key:string;model?:string;sys
   const availableCollections=[...new Set(catalog.products.map(p=>p.collection_name).filter(Boolean))] as string[];
   const promptCatalog=priorityLine?availableCollections.find(name=>priorityLine.toLocaleLowerCase().includes(name.toLocaleLowerCase()))||priorityLine:availableCollections.filter(name=>options.systemPrompt.toLocaleLowerCase().includes(name.toLocaleLowerCase())).sort((a,b)=>options.systemPrompt.toLocaleLowerCase().indexOf(a.toLocaleLowerCase())-options.systemPrompt.toLocaleLowerCase().indexOf(b.toLocaleLowerCase()))[0]||'';
   const proactive=proactiveCatalogSelection(catalog,options.text,options.history,options.recentPhotoUrls,adMatch.status==='matched'?adMatch.product!.id:'',promptCatalog);
-  if(proactive && /(?:proactively|automatically)\s+(?:send|offer|show)\s+(?:catalog|product|photos|pictures)/iu.test(options.systemPrompt))return photoResult(proactive);
+  // An explicitly configured priority product is a business instruction to use
+  // the approved catalog first for suitable browsing/price questions. Keep
+  // proactive galleries disabled for prompts without a priority or opt-in.
+  const proactiveOptIn=Boolean(priorityLine)||/(?:proactively|automatically)\s+(?:send|offer|show)\s+(?:catalog|product|photos|pictures)/iu.test(options.systemPrompt);
+  if(proactive && proactiveOptIn)return photoResult(proactive);
  }
  const userContent=options.text||'A customer sent an image. '+imageWarning;
  const toolsEnabled=Boolean(options.historySearch)&&memorySettings(options.memorySettings).enabled;
