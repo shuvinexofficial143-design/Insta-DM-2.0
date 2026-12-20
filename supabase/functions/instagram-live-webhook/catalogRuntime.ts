@@ -601,14 +601,12 @@ export async function generateCatalogReply(options:{key:string;model?:string;sys
   const handoff=calls.find((c:any)=>c.function?.name==='handoff_to_human');
    if(handoff){
     let args:any={};try{args=JSON.parse(handoff.function.arguments||'{}');}catch{}
-    const explicitHumanRequest=/(?:\b(?:talk|speak|connect|transfer|forward|handoff|escalate)\b[\s\S]{0,45}\b(?:human|person|agent|staff|team|representative)\b|\b(?:human|person|agent|staff|team|representative)\b[\s\S]{0,35}\b(?:please|now|connect|talk|speak)\b|(?:team|staff|agent|insaan|कर्मचारी|टीम)[\s\S]{0,35}(?:से बात|से जोड़|से connect|से संपर्क)|(?:किसी|एक) इंसान से बात)/iu.test(options.text);
-    const businessRequiresHandoff=/(?:\b(?:always|must|required|requires|only\s+when|only\s+if|hand\s*off|handoff|transfer)\b[^\n]{0,90}\b(?:human|person|agent|staff)\b|\b(?:human|person|agent|staff)\b[^\n]{0,90}\b(?:always|must|required|requires|handoff|hand\s*off|transfer)\b)/iu.test(options.systemPrompt);
-    if(explicitHumanRequest||businessRequiresHandoff){
-     return {handoff:{reason:['customer_requested','needs_staff','prompt_rule'].includes(args.reason)?args.reason:'needs_staff',summary:String(args.summary||'Human assistance requested.').slice(0,500)},warning:imageWarning};
-    }
-    messages.push({...message,tool_calls:[handoff]},{role:'tool',tool_call_id:handoff.id,content:'Handoff rejected: the customer did not ask for a human and business instructions do not require it. Continue normally. Do not call handoff_to_human again for this request.'});
-    tools=tools.filter((tool:any)=>tool.function?.name!=='handoff_to_human');
-    continue;
+    // A model-issued handoff tool call is a terminal control-plane decision.
+    // Do not infer permission by regex-matching the latest customer message:
+    // business rules may request escalation from history, account state, or
+    // complex conditions, and a literal customer request may be "I want a human".
+    // The webhook persists takeover atomically before sending any response.
+    return {handoff:{reason:['customer_requested','needs_staff','prompt_rule'].includes(args.reason)?args.reason:'needs_staff',summary:String(args.summary||'Human assistance requested.').slice(0,500)},warning:imageWarning};
    }
 const historical=calls.find((c:any)=>c.function?.name==='search_conversation_history');
   if(historical&&toolsEnabled){
