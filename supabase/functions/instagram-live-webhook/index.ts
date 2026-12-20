@@ -1287,6 +1287,8 @@ async function sendInstagramText(
 ) {
   const parts = splitInstagramReply(text, buttons.length > 0);
   let last: any = null;
+  let confirmedParts = 0;
+  try {
   for (let index = 0; index < parts.length; index++) {
   const part = parts[index];
   const response = await fetch(
@@ -1324,7 +1326,13 @@ async function sendInstagramText(
 
   if (!payload?.message_id) throw new Error("Instagram did not confirm message delivery");
   last = payload;
+  confirmedParts++;
   onPart?.(part, payload, index);
+  }
+  } catch (error: any) {
+    error.confirmedParts = confirmedParts;
+    if (confirmedParts) error.deliveryRejected = false;
+    throw error;
   }
   return { ...last, part_count: parts.length };
 }
@@ -1588,8 +1596,20 @@ async function executeStaticActions(admin: any, workspaceId: string, item: any, 
       await finishDeliveryQuota(admin,workspaceId,unresolvedDeliveryKey,false);
     }
     return { ok: false, sent: deliveries.length > 0, deliveries, reason: "automation_action_failed",
+      outcome: error?.deliveryRejected && !deliveries.length && !error?.confirmedParts ? "permanently_failed" : "ambiguous",
       error: error instanceof Error ? error.message : String(error), intentional_delay_ms: intentionalDelayMs };
   }
+}
+
+function eventOutcome(result: any): string {
+  if (result.outcome) return result.outcome;
+  // An inbound claim alone is not proof of successful outbound delivery.
+  if (result.duplicate) return "ambiguous";
+  if (result.ok === true) return "successful";
+  if (result.sent || result.confirmedParts) return "ambiguous";
+  if (result.reason === "context_lookup_failed") return "retryable";
+  if (["connected_account_not_found","configured_delay_exceeds_20_seconds","unsupported_automation_action","no_reply_action"].includes(result.reason)) return "permanently_failed";
+  return "ambiguous";
 }
 
 Deno.serve(async (req: Request) => {
@@ -2459,6 +2479,8 @@ Instagram DM style rules:
         messageId: item.messageId,
         ok: false,
         reason: "instagram_send_failed",
+        outcome: err?.deliveryRejected && !err?.confirmedParts ? "permanently_failed" : "ambiguous",
+        confirmedParts: err?.confirmedParts || 0,
         error: sendError,
         contextMs,
         inboundSaveMs,
@@ -2481,10 +2503,14 @@ Instagram DM style rules:
     duplicate: Boolean(r.duplicate), contextMs: r.contextMs,
     typingOnDispatchedMs: r.typingOnDispatchedMs, aiMs: r.aiMs, sendMs: r.sendMs,
   })));
+  const classified = results.map(result => ({ ...result, outcome: eventOutcome(result) }));
+  const retryable = classified.some(result => result.outcome === "retryable");
+  const processed = classified.filter(result => result.outcome === "successful").length;
   return reply(200, {
-    ok: true,
-    processed: results.length,
+    ok: processed === classified.length,
+    processed,
+    retryable,
     sent: results.filter((r) => r.sent).length,
-    results,
+    results: classified,
   });
 });
