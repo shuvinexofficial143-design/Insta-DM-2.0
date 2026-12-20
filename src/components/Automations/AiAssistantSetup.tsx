@@ -57,7 +57,7 @@ const promptTips = [
 
 export const AiAssistantSetup = (p: AiAssistantSetupProps) => {
   const { instagramAccount } = useApp();
-  const parsedPreview = extractInstagramButtons(p.testReply, !promptDisablesInteractiveButtons(p.prompt) || customerRequestsInstagramButtons(p.testMessage));
+  const parsedPreview = extractInstagramButtons(p.testReply, !promptDisablesInteractiveButtons(p.prompt));
   const previewParts = splitInstagramReply(parsedPreview.text, parsedPreview.buttons.length > 0);
   const previewTemplate = instagramButtonMessage(previewParts[previewParts.length - 1] || '', parsedPreview.buttons);
   const previewButtons = previewTemplate?.attachment?.payload?.buttons || previewTemplate?.attachment?.payload?.elements?.[0]?.buttons || [];
