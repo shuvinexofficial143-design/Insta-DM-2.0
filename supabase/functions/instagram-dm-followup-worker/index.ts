@@ -6,11 +6,15 @@ const json=(status:number,body:any)=>new Response(JSON.stringify(body),{status,h
 function client(){let key=String(Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')||'');try{key=JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS')||'{}').default||key;}catch{}return createClient(Deno.env.get('SUPABASE_URL')||'',key,{auth:{persistSession:false,autoRefreshToken:false}});}
 async function rpc(admin:any,name:string,args:any={}){const {data,error}=await admin.rpc(name,args);if(error)throw new Error(name+' unavailable');return data;}
 
+export function followupDeliveryKey(cycleId:string):string { return 'dm-followup:'+cycleId; }
+
 export async function processDmFollowupBatch(admin:any,transport:typeof fetch=fetch,apiKey=String(Deno.env.get('OPENAI_API_KEY')||'')){
  const jobs=await rpc(admin,'autoreply_claim_dm_followups',{p_limit:5});let sent=0,cancelled=0,failed=0,unknown=0;
  for(const job of jobs||[]){
   const finish=(status:string,messageId:string|null,text:string,reason:string)=>rpc(admin,'autoreply_finish_dm_followup',{p_id:job.id,p_lease:job.lease_id,p_status:status,p_message_id:messageId,p_text:text,p_reason:reason});
-  const deliveryKey='dm-followup:'+job.id;let reserved=false,dispatched=false;
+  // The scheduler assigns a new job UUID only for a newer inbound cycle.
+  // Keep this key unchanged across leases/retries and existing in-flight jobs.
+  const deliveryKey=followupDeliveryKey(job.id);let reserved=false,dispatched=false;
   try{
    if(!await rpc(admin,'autoreply_dm_followup_still_due',{p_id:job.id,p_lease:job.lease_id})){
     await finish('cancelled',null,'','Customer replied, automation paused, or messaging window closed.');cancelled++;continue;
