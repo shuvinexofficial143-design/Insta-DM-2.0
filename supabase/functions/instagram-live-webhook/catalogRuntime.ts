@@ -7,7 +7,7 @@ import {memoryBuildContext,memorySettings,memoryBytes,isReturnGreeting,isSalesRe
 export type CatalogPostReference={post_id:string;position:number};
 export type CatalogVariant = {id:string;name:string;style_number?:string;price?:string;description?:string;color?:string;size?:string;availability?:string;images?:string[];ad_refs?:string[];reel_refs?:string[];customer_photo_min?:number;customer_photo_max?:number;required_customer_fields?:string[];customer_instructions?:string;sales_notes?:string};
 const cleanList=(raw:any,max=20)=>Array.isArray(raw)?[...new Set(raw.filter((v:any)=>typeof v==='string').map((v:string)=>v.trim().slice(0,100)).filter(Boolean))].slice(0,max):[];
-const photoCount=(raw:any)=>Number.isInteger(Number(raw))&&Number(raw)>=0&&Number(raw)<=30?Number(raw):undefined;
+const photoCount=(raw:any)=>raw!==null&&raw!==undefined&&typeof raw!=='boolean'&&String(raw).trim()!==''&&Number.isInteger(Number(raw))&&Number(raw)>=0&&Number(raw)<=30?Number(raw):undefined;
 export function normalizeCatalogVariants(raw:unknown):CatalogVariant[]{
  if(!Array.isArray(raw))return [];
  const result:CatalogVariant[]=[],seen=new Set<string>();
