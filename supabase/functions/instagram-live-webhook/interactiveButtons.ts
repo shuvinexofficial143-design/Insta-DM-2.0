@@ -5,11 +5,11 @@ export type InstagramInteractiveButton =
 export function promptAllowsInteractiveButtons(prompt: unknown): boolean {
   const value = String(prompt || '');
   if (!/(?:buttons?|बटन)/iu.test(value)) return false;
-  return !/(?:\b(?:do not|don't|never|no)\b|मत|नहीं|(?:^|\s)ना(?=\s|$))[^\n]{0,45}(?:buttons?|बटन)|(?:buttons?|बटन)[^\n]{0,45}(?:\b(?:do not|don't|never|disabled|not allowed)\b|मत|नहीं|(?:^|\s)ना(?=\s|$))/iu.test(value);
+  return !promptDisablesInteractiveButtons(value);
 }
 
 export function promptDisablesInteractiveButtons(prompt: unknown): boolean {
-  const value = String(prompt || '');
+  const value = String(prompt || '').replace(/\b(?:never|do not|don't)\s+(?:send|show|use|include|provide|add)\s+more than\s+\d+\s+buttons?\b/giu, '');
   return /(?:\b(?:do not|don't|never|no|disable|disabled|avoid)\b|मत|नहीं|बंद रखें|इस्तेमाल न करें)[^\n]{0,60}(?:buttons?|बटन)|(?:buttons?|बटन)[^\n]{0,60}(?:\b(?:do not|don't|never|disabled|not allowed|avoid)\b|मत|नहीं|बंद रखें|इस्तेमाल न करें)/iu.test(value);
 }
 
@@ -31,13 +31,16 @@ function buttonPayload(title: string, index: number): string {
 export function normalizeInstagramButtons(value: unknown): InstagramInteractiveButton[] {
   if (!Array.isArray(value)) return [];
   const result: InstagramInteractiveButton[] = [];
-  for (const item of value.slice(0, 3)) {
+  const payloads = new Set<string>();
+  for (const item of value) {
+    if (result.length >= 3) break;
     if (!item || typeof item !== 'object') continue;
     const title = validTitle((item as any).title);
     if (!title) continue;
     if ((item as any).type === 'postback') {
       const payload = String((item as any).payload || '').trim();
-      if (!payload || payload.length > 1000) continue;
+      if (!payload || payload.length > 1000 || payloads.has(payload)) continue;
+      payloads.add(payload);
       result.push({ type: 'postback', title, payload });
     } else if ((item as any).type === 'web_url') {
       const url = String((item as any).url || '').trim();
@@ -73,34 +76,7 @@ export function extractInstagramButtons(response: unknown, enabled: boolean): { 
     } else kept.push(line);
   }
 
-  // Some model responses ignore the machine-readable marker and emit a menu as
-  // plain, short lines (often separated by blank lines). Recover only a trailing
-  // group of 2-3 compact label-like lines; never scan or convert prose mid-reply.
-  if (!candidates.length) {
-    let end = lines.length - 1;
-    while (end >= 0 && !lines[end].trim()) end--;
-    let start = end;
-    const isLabel = (line: string) => {
-      const value = line.trim();
-      return !!value && Array.from(value).length <= 20 &&
-        !/^(?:[-*•]|\d+[.)])\s/u.test(value) &&
-        !/[.!?;:]$/.test(value) && !/^\[\[/.test(value);
-    };
-    while (start >= 0 && end - start < 8) {
-      if (!lines[start].trim()) { start--; continue; }
-      if (!isLabel(lines[start])) break;
-      start--;
-    }
-    const tail = lines.slice(start + 1, end + 1).filter(line => line.trim());
-    if (tail.length >= 2 && tail.length <= 3) {
-      candidates.push(...tail.map(line => line.trim()));
-      lines.splice(start + 1);
-      kept.length = 0;
-      kept.push(...lines);
-    }
-  }
-
-  const buttons = candidates.map((title, index) => ({ type: 'postback' as const, title: validTitle(title), payload: buttonPayload(validTitle(title), index) })).filter(button => button.title);
+  const buttons = normalizeInstagramButtons(candidates.map((title, index) => ({ type: 'postback' as const, title: validTitle(title), payload: buttonPayload(validTitle(title), index) })).filter(button => button.title));
   return { text: kept.join('\n').replace(/\n{3,}/g, '\n\n').trim(), buttons };
 }
 
