@@ -34,3 +34,14 @@ test('plain stacked menu labels become actual Instagram postback buttons',()=>{
  assert.equal(payload.attachment.payload.template_type,'generic');
  assert.equal(payload.attachment.payload.elements[0].buttons.length,2);
 });
+test('three-button cap is not a prohibition',()=>{
+ assert.equal(mod.promptDisablesInteractiveButtons('Never send more than 3 buttons'),false);
+});
+test('ordinary stacked text is not a button menu',()=>{
+ const text='Order details:\nBlue shirt\nSize medium';
+ assert.deepEqual(mod.extractInstagramButtons(text,true),{text,buttons:[]});
+});
+test('disabled buttons cannot leak through a generated marker',()=>{
+ const r=mod.extractInstagramButtons('Hello [[IG_BUTTONS]]{"buttons":[{"type":"postback","title":"Demo","payload":"demo"}]}[[/IG_BUTTONS]]',false);
+ assert.equal(r.text,'Hello');assert.equal(r.buttons.length,0);
+});
