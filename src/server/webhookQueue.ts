@@ -62,7 +62,7 @@ export async function drainQueuedWebhooks(
       processed++;
     }catch(e:any){
       console.error('[DURABLE_WEBHOOK_RETRY_FAILED]',{attempts:row.attempts,kind:e?.name||'error'});
-      await finishWebhook(row.event_hash,row.lease_id,false,row.attempts);
+      await finishWebhook(row.event_hash,row.lease_id,false,e?.terminal ? 8 : row.attempts);
     }
   }
   return {processed,queued:claimed.length};
