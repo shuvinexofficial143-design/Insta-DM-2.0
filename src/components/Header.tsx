@@ -1,11 +1,11 @@
 import { BrandMark } from './Common/BrandMark';
 import React, { useEffect, useRef, useState } from 'react';
-import { Menu, X } from 'lucide-react';
+import { Menu, X, ChevronRight, Plus, HelpCircle } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { workspaceNavigation } from './WorkspaceNavigation';
 
 export const Header = () => {
-  const {activeTab,setActiveTab} = useApp();
+  const {activeTab,setActiveTab,setIsBuilderOpen} = useApp();
   const [open,setOpen] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -28,6 +28,7 @@ export const Header = () => {
     return ()=>{document.body.style.overflow=old;document.removeEventListener('keydown',onKey);toggleRef.current?.focus();};
   },[open]);
   return <>
+    <header className="premium-desktop-header"><div className="premium-breadcrumb"><span>Workspace</span><ChevronRight size={15}/><strong>{current?.label||'Overview'}</strong></div><div className="premium-header-actions"><button onClick={()=>setActiveTab('help')} aria-label="Help and support"><HelpCircle size={19}/></button><button className="premium-header-create" onClick={()=>setIsBuilderOpen(true)}><Plus size={17}/> New automation</button></div></header>
     <header className="workspace-mobile-header"><button ref={toggleRef} onClick={()=>setOpen(true)} aria-label="Open navigation" aria-expanded={open} aria-controls="mobile-workspace-menu"><Menu/></button><span><BrandMark size={28} />ReplyCart</span><small>{current?.label||'Workspace'}</small></header>
     {open&&<div className="mobile-menu-overlay" onClick={()=>setOpen(false)}><aside id="mobile-workspace-menu" role="dialog" aria-modal="true" aria-label="Navigation" onClick={e=>e.stopPropagation()}><div className="mobile-menu-title"><strong>ReplyCart</strong><button ref={closeRef} aria-label="Close navigation" onClick={()=>setOpen(false)}><X/></button></div><nav>{workspaceNavigation.map(item=>{const Icon=item.icon;return <button key={item.id} aria-current={(item.tabs as string[]).includes(activeTab)?'page':undefined} onClick={()=>{setActiveTab(item.id);setOpen(false);}}><Icon/>{item.label}</button>;})}</nav></aside></div>}
   </>;
