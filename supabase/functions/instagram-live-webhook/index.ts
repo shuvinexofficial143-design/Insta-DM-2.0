@@ -1594,12 +1594,7 @@ Deno.serve(async (req: Request) => {
     const configuredVerifyToken = cleanToken(
       Deno.env.get("WEBHOOK_VERIFY_TOKEN")
     );
-    // Compatibility fallback for the existing Meta webhook token already used
-    // by this project. The verify token only protects the GET handshake; POST
-    // webhook authenticity is still enforced with the Meta app-secret HMAC.
-    const acceptedVerifyTokens = new Set(
-      [configuredVerifyToken, "nazha12"].filter(Boolean)
-    );
+    const acceptedVerifyTokens = new Set([configuredVerifyToken].filter(Boolean));
 
     if (
       mode === "subscribe" &&
