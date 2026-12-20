@@ -8,7 +8,7 @@ import { loadCatalog, buildCatalogPage, prepareCatalogDelivery, catalogDeliveryP
 import {normalizeInstagramAdSource,extractInstagramSharedMedia} from "./adAttribution.js";
 import {formatConversationalSalesText} from './salesPresentation.ts';
 import {classifyInstagramApiError} from './instagramApiError.ts';
-import {extractInstagramButtons,instagramButtonMessage,promptDisablesInteractiveButtons,customerRequestsInstagramButtons,type InstagramInteractiveButton} from './interactiveButtons.ts';
+import {extractInstagramButtons,instagramButtonMessage,splitInstagramReply,promptDisablesInteractiveButtons,customerRequestsInstagramButtons,type InstagramInteractiveButton} from './interactiveButtons.ts';
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -1276,23 +1276,6 @@ async function sendInstagramSenderAction(
   return null;
 }
 
-function splitInstagramReply(text: string, interactive: boolean): string[] {
-  const parts: string[] = [];
-  let rest = text;
-  const finalLimit = interactive ? 640 : 1000;
-  while (rest.length > finalLimit) {
-    let cut = Math.min(1000, rest.length - finalLimit);
-    // Prefer a word boundary, but preserve every character including whitespace.
-    const boundary = rest.lastIndexOf(' ', cut - 1);
-    if (boundary >= Math.floor(cut / 2)) cut = boundary + 1;
-    if (cut > 0 && /[\uD800-\uDBFF]/.test(rest[cut - 1]) && /[\uDC00-\uDFFF]/.test(rest[cut])) cut--;
-    if (!cut) cut = 2;
-    parts.push(rest.slice(0, cut));
-    rest = rest.slice(cut);
-  }
-  if (rest) parts.push(rest);
-  return parts;
-}
 
 async function sendInstagramText(
   igUserId: string,
