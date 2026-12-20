@@ -68,6 +68,11 @@ async function forwardToLiveProcessor(
     );
 
     const payload: any = await response.json().catch(() => null);
+    if (response.ok && payload?.ok === false && Array.isArray(payload.results)) {
+      const error = new Error('Live processor reported incomplete event outcomes');
+      Object.assign(error, { terminal: payload.retryable !== true });
+      throw error;
+    }
     if (!response.ok || !payload?.ok) {
       throw new Error(
         payload?.error ||
@@ -236,11 +241,12 @@ export default async function handler(req: any, res: any) {
       });
     } catch (err: any) {
       console.error('[LIVE_DM_AI] Processor failed', err?.message || err);
-      if(queued)await finishWebhook(queued.hash,queued.lease,false,queued.attempts)
+      if(queued)await finishWebhook(queued.hash,queued.lease,false,err?.terminal ? 8 : queued.attempts)
         .catch(e=>console.error('[DURABLE_WEBHOOK_MARK_FAILED]',{kind:e?.name||'error'}));
 
       // Do not acknowledge an unprocessed event as successfully delivered.
       // Meta may retry the signed event; message claims prevent duplicate replies.
+      if (err?.terminal) return res.status(200).json({received:true,processed:false,reason:'terminal_or_ambiguous_outcome'});
       res.setHeader('Retry-After', '5');
       return res.status(503).json({
         received: true,
