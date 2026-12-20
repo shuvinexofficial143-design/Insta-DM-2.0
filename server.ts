@@ -9,7 +9,8 @@ import usageHandler from './src/server/usage';
 import express, { Request, Response } from 'express';
 import path from 'path';
 import { readFileSync } from 'fs';
-import { randomUUID } from 'crypto';
+import { randomUUID, createHmac, timingSafeEqual } from 'crypto';
+import { enforceRateLimit, resolveAiIdentity } from './api/_auth.js';
 import { createServer as createViteServer } from 'vite';
 import { Agent, setGlobalDispatcher } from 'undici';
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
@@ -135,7 +136,7 @@ async function startServer() {
 
   app.all('/api/billing', billingHandler);
   app.all('/api/usage', usageHandler);
-  app.use(express.json({limit:'4mb'}));
+  app.use(express.json({limit:'4mb', verify: (req, _res, buf) => { (req as Request & { rawBody?: Buffer }).rawBody = Buffer.from(buf); }}));
   app.all('/api/openai/chat', openaiChatHandler);
   app.use(express.urlencoded({ extended: true }));
   app.all('/api/workspace-data', workspaceDataHandler);
@@ -1809,7 +1810,7 @@ async function startServer() {
     const token = req.query['hub.verify_token'];
     const challenge = req.query['hub.challenge'];
 
-    console.log('[WEBHOOK VERIFY REQUEST]', { mode, token, challenge });
+    console.log('[WEBHOOK VERIFY REQUEST]', { mode, challengePresent: Boolean(challenge) });
 
     const acceptedTokens = [
       metaConfigStore.webhook_verify_token,
@@ -1825,14 +1826,13 @@ async function startServer() {
     const isTokenValid = Boolean(token && acceptedTokens.includes(String(token)));
 
     if (mode === 'subscribe' && isTokenValid) {
-      console.log('WEBHOOK_VERIFIED successfully! Challenge:', challenge);
+      console.log('WEBHOOK_VERIFIED successfully!');
       res.setHeader('Content-Type', 'text/plain');
       return res.status(200).send(String(challenge || ''));
     } else {
       console.warn('WEBHOOK_VERIFICATION_FAILED: Token mismatch or invalid mode', {
         mode,
-        token,
-        acceptedTokens,
+        tokenPresent: Boolean(token),
       });
       return res.status(403).send('Forbidden');
     }
@@ -2491,6 +2491,13 @@ async function startServer() {
 
   // Webhook POST receiver
   const handleWebhookEvent = (req: Request, res: Response) => {
+    const secret = metaConfigStore.app_secret;
+    const raw = (req as Request & { rawBody?: Buffer }).rawBody;
+    const signature = req.get('x-hub-signature-256') || '';
+    if (!secret) return res.status(503).send('Webhook signature verification is not configured');
+    if (!raw || !/^sha256=[a-f0-9]{64}$/i.test(signature)) return res.status(403).send('Forbidden');
+    const expected = createHmac('sha256', secret).update(raw).digest();
+    if (!timingSafeEqual(expected, Buffer.from(signature.slice(7), 'hex'))) return res.status(403).send('Forbidden');
     const webhookReceivedAtMs = Date.now();
     const webhookReceivedAt = new Date().toISOString();
     const uptimeSeconds = Math.floor((webhookReceivedAtMs - SERVER_BOOT_TIMESTAMP) / 1000);
@@ -2693,6 +2700,10 @@ async function startServer() {
   // 7.4. Generate a personalized bulk DM draft with the same OpenAI integration used by AI Conversation.
   app.post('/api/ai/bulk-message', async (req: Request, res: Response) => {
     try {
+      const identity = await resolveAiIdentity(req, false);
+      if (!identity) return res.status(401).json({ success: false, error: 'Authentication required' });
+      const rate = enforceRateLimit(identity.key + ':bulk-message', 30, 60_000);
+      if (!rate.allowed) { res.setHeader('Retry-After', String(rate.retryAfter)); return res.status(429).json({ success: false, error: 'Rate limit exceeded' }); }
       const { instruction, username } = req.body || {};
       if (!instruction || !String(instruction).trim()) {
         return res.status(400).json({ success: false, error: 'AI instruction is required' });
