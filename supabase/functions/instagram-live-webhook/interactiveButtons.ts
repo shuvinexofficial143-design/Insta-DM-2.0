@@ -122,3 +122,20 @@ export function instagramButtonMessage(text: string, buttons: unknown): any | nu
 
   return { attachment: { type: 'template', payload: { template_type: 'button', text: body, buttons: safeButtons } } };
 }
+export function splitInstagramReply(text: string, interactive: boolean): string[] {
+  const parts: string[] = [];
+  let rest = text;
+  const finalLimit = interactive ? 640 : 1000;
+  while (rest.length > finalLimit) {
+    let cut = Math.min(1000, rest.length - finalLimit);
+    // Prefer a word boundary, but preserve every character including whitespace.
+    const boundary = rest.lastIndexOf(' ', cut - 1);
+    if (boundary >= Math.floor(cut / 2)) cut = boundary + 1;
+    if (cut > 0 && /[\uD800-\uDBFF]/.test(rest[cut - 1]) && /[\uDC00-\uDFFF]/.test(rest[cut])) cut--;
+    if (!cut) cut = 2;
+    parts.push(rest.slice(0, cut));
+    rest = rest.slice(cut);
+  }
+  if (rest) parts.push(rest);
+  return parts;
+}
