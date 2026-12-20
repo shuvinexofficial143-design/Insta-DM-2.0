@@ -8,6 +8,23 @@ type Identity = { key: string; userId?: string; workspaceId?: string };
 
 const buckets = new Map<string, { count: number; resetAt: number }>();
 
+// One lazy sweep timer per module instance; it never keeps Node alive.
+let bucketCleanupTimer: ReturnType<typeof setInterval> | undefined;
+function sweepExpiredBuckets(now = Date.now()): void {
+  for (const [key, bucket] of buckets) {
+    if (bucket.resetAt <= now) buckets.delete(key);
+  }
+  if (buckets.size === 0 && bucketCleanupTimer !== undefined) {
+    clearInterval(bucketCleanupTimer);
+    bucketCleanupTimer = undefined;
+  }
+}
+function ensureBucketCleanup(): void {
+  if (bucketCleanupTimer !== undefined) return;
+  bucketCleanupTimer = setInterval(sweepExpiredBuckets, 60_000);
+  bucketCleanupTimer.unref?.();
+}
+
 export function readCookie(req: any, name: string): string {
   const raw = String(req?.headers?.cookie || '');
   for (const part of raw.split(';')) {
@@ -27,6 +44,7 @@ export function enforceRateLimit(key: string, limit: number, windowMs: number): 
   const existing = buckets.get(key);
   if (!existing || existing.resetAt <= now) {
     buckets.set(key, { count: 1, resetAt: now + windowMs });
+    ensureBucketCleanup();
     return { allowed: true, retryAfter: 0 };
   }
   if (existing.count >= limit) {
