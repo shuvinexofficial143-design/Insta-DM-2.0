@@ -1276,13 +1276,36 @@ async function sendInstagramSenderAction(
   return null;
 }
 
+function splitInstagramReply(text: string, interactive: boolean): string[] {
+  const parts: string[] = [];
+  let rest = text;
+  const finalLimit = interactive ? 640 : 1000;
+  while (rest.length > finalLimit) {
+    let cut = Math.min(1000, rest.length - finalLimit);
+    // Prefer a word boundary, but preserve every character including whitespace.
+    const boundary = rest.lastIndexOf(' ', cut - 1);
+    if (boundary >= Math.floor(cut / 2)) cut = boundary + 1;
+    if (cut > 0 && /[\uD800-\uDBFF]/.test(rest[cut - 1]) && /[\uDC00-\uDFFF]/.test(rest[cut])) cut--;
+    if (!cut) cut = 2;
+    parts.push(rest.slice(0, cut));
+    rest = rest.slice(cut);
+  }
+  if (rest) parts.push(rest);
+  return parts;
+}
+
 async function sendInstagramText(
   igUserId: string,
   recipientId: string,
   accessToken: string,
   text: string,
-  buttons: InstagramInteractiveButton[] = []
+  buttons: InstagramInteractiveButton[] = [],
+  onPart?: (part: string, result: any, index: number) => void
 ) {
+  const parts = splitInstagramReply(text, buttons.length > 0);
+  let last: any = null;
+  for (let index = 0; index < parts.length; index++) {
+  const part = parts[index];
   const response = await fetch(
     `https://graph.instagram.com/${GRAPH_VERSION}/${encodeURIComponent(
       igUserId
@@ -1295,7 +1318,7 @@ async function sendInstagramText(
       },
       body: JSON.stringify({
         recipient: { id: recipientId },
-        message: instagramButtonMessage(text, buttons) || { text: text.slice(0, 1000) },
+        message: (index === parts.length - 1 ? instagramButtonMessage(part, buttons) : null) || { text: part },
       }),
       // Never retry a Send API call: a timeout can follow a successful delivery.
       signal: AbortSignal.timeout(10000),
@@ -1317,7 +1340,10 @@ async function sendInstagramText(
   }
 
   if (!payload?.message_id) throw new Error("Instagram did not confirm message delivery");
-  return payload;
+  last = payload;
+  onPart?.(part, payload, index);
+  }
+  return { ...last, part_count: parts.length };
 }
 
 async function secretsMatch(received: string, expected: string) {
@@ -2295,13 +2321,18 @@ Instagram DM style rules:
         item.senderId,
         accessToken,
         responseText,
-        responseButtons
+        responseButtons,
+        (part,result,index)=>{
+          if(index===0){runInBackground(finishDeliveryQuota(admin,workspaceId,aiDeliveryKey,true));unresolvedAiKey="";}
+          runInBackground(markOutboundClaim(admin,workspaceId,String(result.message_id)));
+          runInBackground(persistOutboundMessage(admin,workspaceId,item,senderProfile,automation,part,String(result.message_id)));
+        }
       );
 
       const sendMs = Math.round(performance.now() - sendStart);
       const instagramMessageId = String(sendResult?.message_id || "");
       if(!instagramMessageId) throw new Error("Instagram did not confirm AI reply delivery");
-      if(!multipartCatalog)runInBackground(finishDeliveryQuota(admin,workspaceId,aiDeliveryKey,true));
+      if(sendCatalog&&!multipartCatalog)runInBackground(finishDeliveryQuota(admin,workspaceId,aiDeliveryKey,true));
       unresolvedAiKey="";
       const tagActions = (automation.actions || []).filter((a: any) => a.type === "add_tag");
       if (tagActions.length) runInBackground(saveContactTags(admin, workspaceId, item.senderId, tagActions.map((a: any) => a.tag_name)));
@@ -2326,7 +2357,7 @@ Instagram DM style rules:
       // Persist the new conversation before the next event in this batch.
       await Promise.all([
         saveHistory(admin, workspaceId, item.senderId, nextHistory),
-        multipartCatalog?Promise.resolve():persistOutboundMessage(admin,workspaceId,item,senderProfile,automation,responseText,instagramMessageId,sendCatalog?selectedCatalog:undefined),
+        (!sendCatalog||multipartCatalog)?Promise.resolve():persistOutboundMessage(admin,workspaceId,item,senderProfile,automation,responseText,instagramMessageId,selectedCatalog),
       ]);
       if(aiAction?.followup_enabled===true&&!aiError){
         const delayMinutes=Math.min(720,Math.max(5,Number(aiAction.followup_delay_minutes)||120));
