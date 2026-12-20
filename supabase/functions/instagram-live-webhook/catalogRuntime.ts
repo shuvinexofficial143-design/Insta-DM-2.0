@@ -36,13 +36,19 @@ export function catalogProductMetadata(value:any):CatalogProductMetadata {
  return {variants:normalizeCatalogVariants(value?.variants),required_customer_fields:cleanList(value?.required_customer_fields,20),customer_photo_min:photoCount(value?.customer_photo_min),customer_photo_max:photoCount(value?.customer_photo_max),customer_instructions:String(value?.customer_instructions||'').trim().slice(0,1200),sales_notes:String(value?.sales_notes||'').trim().slice(0,1200),...Object.fromEntries(fields.map(key=>[key,String(value?.[key]||'').trim().slice(0,key==='style_number'?40:500)])),ad_refs:[...new Set<string>((Array.isArray(value?.ad_refs)?value.ad_refs:[]).map((id:any)=>String(id||'').trim()).filter((id:string)=>/^[a-z\d_-]{1,100}$/i.test(id)))].slice(0,30),reel_refs:[...new Set<string>((Array.isArray(value?.reel_refs)?value.reel_refs:[]).map((ref:any)=>String(ref||'').trim()).filter((ref:string)=>/^(?:[a-z\d_-]{1,100}|https:\/\/(?:www\.)?instagram\.com\/(?:reel|p|tv)\/[a-z\d_-]{1,100}\/?(?:[?#][^\s]*)?)$/i.test(ref)))].slice(0,30),post_refs:(Array.isArray(value?.post_refs)?value.post_refs:[]).filter((ref:any)=>typeof ref?.post_id==='string'&&ref.post_id.trim()&&Number.isInteger(ref.position)&&ref.position>0&&ref.position<=100).slice(0,20).map((ref:any)=>({post_id:ref.post_id.trim().slice(0,200),position:ref.position}))};
 }
 function catalogDigits(text:string){return text.normalize('NFKC').replace(/[०-९]/g,c=>String(c.charCodeAt(0)-2406));}
+function canonicalStyleDigits(value:string){return value.replace(/^0+(?=\d)/,'');}
+function compareStyleDigits(a:string,b:string,missing=''){
+ const x=canonicalStyleDigits(a.match(/\d+/)?.[0]||missing),y=canonicalStyleDigits(b.match(/\d+/)?.[0]||missing);
+ if(!x||!y)return x? -1:y?1:0;
+ return x.length-y.length||(x<y?-1:x>y?1:0);
+}
 export function catalogStyleKey(text:string){
  const raw=catalogDigits(String(text||'')).toLowerCase().trim()
    .replace(/^(?:style|स्टाइल)[\s:._#-]*(?:no|number|नंबर)?[\s:._#-]*/u,'')
    .replace(/[\s_]+/g,'');
  const fr=raw.match(/^fr[-:#.]?0*(\d{1,2})$/u);
- if(fr)return 'fr-'+Number(fr[1]);
- return /^\d+$/.test(raw)?String(Number(raw)):raw;
+ if(fr)return 'fr-'+canonicalStyleDigits(fr[1]);
+ return /^\d+$/.test(raw)?canonicalStyleDigits(raw):raw;
 }
 function catalogPostKey(text:string){return text.trim().replace(/\/$/,'').split(/[?#]/)[0].replace(/^https?:\/\/(?:www\.)?instagram\.com\/(?:p|reel)\//i,'').replace(/\/$/,'');}
 export function resolveCatalogReference(catalog:RuntimeCatalog,text:string,postId='',history:any[]=[],recentPhotoUrls:string[]=[]):{requested:boolean;products:CatalogProduct[];ambiguous:boolean}{
@@ -63,10 +69,10 @@ export function resolveCatalogReference(catalog:RuntimeCatalog,text:string,postI
  const bare=input.trim().match(/^(?:0?[1-9]|[1-9]\d)$/u);
  const designContext=recentPhotoUrls.length>0||history.slice(-12).some(m=>/(?:\bstyle\b|design|photos?|catalog|frame|फ्रेम|स्टाइल|डिज़ाइन|डिजाइन|फोटो)/iu.test(String(m?.content||'')));
  if(bare&&designContext){
-  const selectedNumber=Number(bare[0]);
+  const selectedNumber=canonicalStyleDigits(bare[0]);
   const candidates=catalog.products.filter(p=>{
    const styleKey=catalogStyleKey(p.style_number||'');
-   return styleKey===String(selectedNumber)||new RegExp('(?:^|[-_])0*'+selectedNumber+'$','iu').test(styleKey);
+   return styleKey===selectedNumber||new RegExp('(?:^|[-_])0*'+selectedNumber+'$','iu').test(styleKey);
   });
   if(candidates.length===1)return {requested:true,products:candidates,ambiguous:false};
   if(candidates.length>1){
@@ -111,7 +117,7 @@ export function cleanCatalogDisplayName(name:string,styleNumber=''):string {
  const trimmed=original.replace(/\.(?:png|jpe?g|webp|gif)\s*$/iu,'').replace(/[-_]+/g,' ').replace(/\s+/g,' ').trim();
  const digits=(String(styleNumber||'').match(/\d+/)||[])[0];
  const prefix=digits
-  ? new RegExp('^(?:style|स्टाइल)[\\s._-]*0*'+Number(digits)+'(?:[\\s._-]+|$)','iu')
+  ? new RegExp('^(?:style|स्टाइल)[\\s._-]*0*'+canonicalStyleDigits(digits)+'(?:[\\s._-]+|$)','iu')
   : /^(?:style|स्टाइल)[\s._-]*0*\d{1,3}(?:[\s._-]+|$)/iu;
  const deDuplicated=trimmed.replace(prefix,'').trim();
  return (deDuplicated||trimmed).replace(/[.\s-]+$/g,'').replace(/^(?:style|स्टाइल)\s+(?:style|स्टाइल)\s+/iu,'Style ').trim();
@@ -349,9 +355,7 @@ export function proactiveCatalogSelection(catalog:RuntimeCatalog,text:string,his
  const adFamily=linkedAd?.parent_product_id?eligible.filter(p=>p.parent_product_id===linkedAd.parent_product_id):eligible.filter(p=>p.id===adProductId||p.parent_product_id===adProductId);
  const source=adProductId&&adFamily.length?adFamily:requestedCategory&&categoryMatches.length?categoryMatches:byConversation.length?byConversation:byPriority.length?byPriority:primaryGroup;
  const selected=(source.length?source:eligible).slice().sort((a,b)=>{
-  const sa=Number((a.style_number||'').match(/\d+/)?.[0]||Infinity);
-  const sb=Number((b.style_number||'').match(/\d+/)?.[0]||Infinity);
-  return sa-sb||a.name.localeCompare(b.name);
+  return compareStyleDigits(a.style_number||'',b.style_number||'')||a.name.localeCompare(b.name);
  });
  // A first gallery shows up to ten relevant designs; a single product may show its views.
  const images=selected.length===1?selected[0].images.slice(0,10).map(url=>({product:selected[0],url})):selected.slice(0,10).map(p=>({product:p,url:p.images[0]}));
@@ -458,11 +462,11 @@ export async function generateCatalogReply(options:{key:string;model?:string;sys
  // The printed label distinguishes STYLE 04 from the separate FR-04 design.
  if(catalog&&reference.requested&&/^[0-9०-९]{1,2}$/u.test(options.text.trim())&&(options.previousCustomerImages||[]).length){
   const previous=(options.previousCustomerImages||[]).map(url=>safeImageUrl(url,true)).filter(Boolean).slice(0,2);
-  const selectedNumber=Number(catalogDigits(options.text.trim()));
+  const selectedNumber=canonicalStyleDigits(catalogDigits(options.text.trim()));
   const printed=await recognizePrintedCatalogStyles(catalog,previous,async(messages:any[])=>request(messages,[],true));
   if(printed.certain&&printed.matches.length===1){
    const found=catalog.products.find(p=>p.id===printed.matches[0].product_id);
-   if(found&&Number((catalogStyleKey(found.style_number||'').match(/\d+$/u)||[])[0])===selectedNumber){
+   if(found&&canonicalStyleDigits(catalogStyleKey(found.style_number||'').match(/\d+$/u)?.[0]||'')===selectedNumber){
     reference={requested:true,products:[found],ambiguous:false};
    }
   }
@@ -492,7 +496,7 @@ export async function generateCatalogReply(options:{key:string;model?:string;sys
   // Do not repeat a gallery recently delivered in this chat and never guess a single SKU.
   if(catalog?.id==='workspace_active_catalogs'&&!options.recentPhotoUrls?.length){
    const frames=catalog.products.filter(p=>p.images.length&&p.collection_name==='Photo Frame'&&p.style_number)
-    .slice().sort((a,b)=>Number((a.style_number||'').match(/\d+/)?.[0]||999)-Number((b.style_number||'').match(/\d+/)?.[0]||999)).slice(0,10);
+    .slice().sort((a,b)=>compareStyleDigits(a.style_number||'',b.style_number||'','999')).slice(0,10);
    if(frames.length>=2){
     const selected=buildCatalogPage({...catalog,products:frames.map(p=>({...p,images:p.images.slice(0,1)})),delivery_style:'premium_cards'},1);
     return photoResult({...selected,proactive:true,reply_language:'hi'});
