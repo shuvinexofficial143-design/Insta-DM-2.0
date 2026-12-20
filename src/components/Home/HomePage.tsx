@@ -145,7 +145,7 @@ export const HomePage: React.FC = () => {
       <div className="overview-content mx-auto max-w-[1400px] space-y-5">
         <header className="overview-heading flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="dashboard-premium-eyebrow">YOUR WORKSPACE</p><h1 className="text-[22px] font-bold tracking-tight text-slate-950 sm:text-[26px]">Dashboard</h1>
+            <p className="dashboard-premium-eyebrow">YOUR WORKSPACE</p><h1 className="text-[22px] font-bold tracking-tight text-slate-950 sm:text-[26px]">Workspace overview</h1>
             <p className="mt-1 text-sm font-medium text-slate-500">Here’s what’s happening with your Instagram automation in the selected period.</p>
           </div>
           <div className="overview-period inline-flex self-start rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
@@ -155,6 +155,7 @@ export const HomePage: React.FC = () => {
           </div>
         </header>
 
+        <section className="premium-welcome"><div><span className="premium-kicker"><Zap size={14}/> INSTAGRAM AUTOMATION</span><h2>Make every conversation count.</h2><p>Build meaningful customer journeys, automate replies and manage your conversations in one place.</p><div className="premium-hero-actions"><button onClick={()=>setIsBuilderOpen(true)}><Plus size={18}/> Create automation</button><button onClick={()=>setActiveTab("inbox")}>Open inbox <ArrowRight size={16}/></button></div></div><svg viewBox="0 0 320 180" aria-hidden="true" className="premium-hero-art"><path d="M70 45H160V90H248M160 90V143H94" fill="none" stroke="#a5b4fc" strokeWidth="2" strokeDasharray="5 5"/><rect x="16" y="20" width="108" height="54" rx="13" fill="white"/><circle cx="39" cy="47" r="12" fill="#ede9fe"/><path d="M34 47h10m-5-5v10" stroke="#7c3aed" strokeWidth="2"/><rect x="57" y="37" width="51" height="6" rx="3" fill="#a5b4fc"/><rect x="57" y="50" width="35" height="5" rx="2" fill="#ddd6fe"/><rect x="198" y="64" width="108" height="54" rx="13" fill="white"/><circle cx="220" cy="91" r="12" fill="#dcfce7"/><path d="m214 91 4 4 8-9" fill="none" stroke="#16a34a" strokeWidth="2"/><rect x="238" y="82" width="51" height="6" rx="3" fill="#a5b4fc"/><rect x="238" y="95" width="35" height="5" rx="2" fill="#ddd6fe"/><rect x="40" y="120" width="108" height="46" rx="12" fill="white"/><rect x="55" y="134" width="78" height="6" rx="3" fill="#a5b4fc"/><rect x="55" y="146" width="52" height="5" rx="2" fill="#ddd6fe"/></svg></section>
         {messageMetricsError && <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Verified DM statistics could not be loaded. Refresh to retry; displayed counts are withheld.</p>}
         {workspaceDataError && <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Could not load: {failedSources.join(', ')}. Only affected metrics are unavailable. Refresh to retry.</p>}
         {isConnected && !accountExpired && automations.length>0 && <div className="dashboard-next-action"><div><strong>{unread>0?`${unread} unread messages`:'Your workspace is ready'}</strong><p>{unread>0?'Check conversations that may need your attention.':'Review your inbox or create another automation.'}</p></div><button onClick={()=>setActiveTab('inbox')}>Open inbox <ArrowRight/></button></div>}
@@ -217,7 +218,7 @@ export const HomePage: React.FC = () => {
           ))}
         </section>
 
-        <div className="dashboard-panels grid items-start gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1.05fr)_minmax(230px,.75fr)]">
+        <div className="dashboard-panels grid items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
           <section className="dashboard-automation-panel rounded-[20px] border border-slate-200/80 bg-white p-4 shadow-[0_8px_28px_rgba(30,41,59,.05)] sm:p-5">
           <div className="overview-panel-heading flex items-center justify-between gap-4 border-b border-slate-100 pb-4">
             <div><h2 className="flex items-center gap-2 text-base font-bold text-slate-950"><Zap className="h-4.5 w-4.5 text-violet-600" />Top Performing Automations</h2><p className="mt-1 text-xs font-medium text-slate-500">Performance from your existing automation data.</p></div>
