@@ -90,6 +90,20 @@ export function extractInstagramButtons(response: unknown, enabled: boolean): { 
     } else kept.push(line);
   }
 
+  // Recover legacy menus only after an explicit button introduction.
+  if (!candidates.length) {
+    const nonempty = lines.map((line, index) => ({ text: line.trim(), index })).filter(line => line.text);
+    for (let count = 3; count >= 2; count--) {
+      const tail = nonempty.slice(-count);
+      const intro = nonempty[nonempty.length - count - 1];
+      if (!intro || !/(?:\bbuttons?\b|बटन)/iu.test(intro.text) ||
+          !/(?:\b(?:choose|select|click|tap|options?|dikhega|dikhenge)\b|चुन|विकल्प)/iu.test(intro.text)) continue;
+      if (!tail.every(line => /^[\p{L}\p{N}][\p{L}\p{N} &+/-]{0,19}$/u.test(line.text))) continue;
+      candidates.push(...tail.map(line => line.text));
+      kept.splice(tail[0].index);
+      break;
+    }
+  }
   const buttons = normalizeInstagramButtons(candidates.map((title, index) => ({ type: 'postback' as const, title: validTitle(title), payload: buttonPayload(validTitle(title), index) })).filter(button => button.title));
   return { text: kept.join('\n').replace(/\n{3,}/g, '\n\n').trim(), buttons };
 }
