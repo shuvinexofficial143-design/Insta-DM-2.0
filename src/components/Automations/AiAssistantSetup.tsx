@@ -1,3 +1,4 @@
+import { extractInstagramButtons, splitInstagramReply, instagramButtonMessage, promptDisablesInteractiveButtons, customerRequestsInstagramButtons } from "../../../supabase/functions/instagram-live-webhook/interactiveButtons";
 import React from "react";
 import {
   ArrowLeft,
@@ -56,6 +57,11 @@ const promptTips = [
 
 export const AiAssistantSetup = (p: AiAssistantSetupProps) => {
   const { instagramAccount } = useApp();
+  const parsedPreview = extractInstagramButtons(p.testReply, !promptDisablesInteractiveButtons(p.prompt) || customerRequestsInstagramButtons(p.testMessage));
+  const previewParts = splitInstagramReply(parsedPreview.text, parsedPreview.buttons.length > 0);
+  const previewTemplate = instagramButtonMessage(previewParts[previewParts.length - 1] || '', parsedPreview.buttons);
+  const previewButtons = previewTemplate?.attachment?.payload?.buttons || previewTemplate?.attachment?.payload?.elements?.[0]?.buttons || [];
+
   const username = instagramAccount?.username || "your_business";
   const avatar = instagramAccount?.profile_pic_url || "";
   const initials = username.replace(/^@/, "").slice(0, 2).toUpperCase() || "IG";
@@ -235,7 +241,7 @@ export const AiAssistantSetup = (p: AiAssistantSetupProps) => {
                           {avatar ? <img src={avatar} alt="" /> : <Bot />}
                         </span>
                         <div className="ai-ig-bubble ai-ig-bubble-business">
-                          {p.testCatalog?.elements?.length?<CatalogPreview deliveryStyle={p.testCatalog.delivery_style} name={p.testCatalog.name} messageText={p.testCatalog.message_text} products={p.testCatalog.elements.map((card:any,i:number)=>{const subtitle=String(card.subtitle||'');const isPrice=/^[₹$€£]\s*[\d,.]+/.test(subtitle);return {id:String(i),name:card.title,images:[card.image_url],description:isPrice?'':subtitle,price:isPrice?subtitle:'',url:card.buttons?.[0]?.url||'',active:true};})}/>:p.testReply}
+                          {p.testCatalog?.elements?.length?<CatalogPreview deliveryStyle={p.testCatalog.delivery_style} name={p.testCatalog.name} messageText={p.testCatalog.message_text} products={p.testCatalog.elements.map((card:any,i:number)=>{const subtitle=String(card.subtitle||'');const isPrice=/^[₹$€£]\s*[\d,.]+/.test(subtitle);return {id:String(i),name:card.title,images:[card.image_url],description:isPrice?'':subtitle,price:isPrice?subtitle:'',url:card.buttons?.[0]?.url||'',active:true};})}/>:previewParts.map((part,index)=><div key={index} className="mb-2 whitespace-pre-wrap break-words rounded-xl border border-slate-200 p-2">{part}{index===previewParts.length-1&&previewButtons.map((button:any,i:number)=><span key={i} className="mt-2 block rounded-lg border border-slate-200 bg-white p-2 text-center font-semibold text-blue-600">{button.title}</span>)}</div>)}
                         </div>
                       </div>
                     )}
