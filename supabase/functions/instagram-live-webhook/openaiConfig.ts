@@ -1,3 +1,5 @@
+import {promptDisablesInteractiveButtons} from './interactiveButtons.ts';
+
 /** Shared provider contract for live DMs, preview, extraction and memory. */
 const CATEGORY_RULES: Array<[string, RegExp]> = [
   ["ROLE & IDENTITY", /\b(?:you are|act as|assistant|agent|persona|role|identity)\b|आप कौन|भूमिका/iu],
@@ -147,4 +149,26 @@ export function businessExecutionRules(buttonsEnabled: boolean): string {
   'Preserve privacy, authorized tools, verified pricing and payment facts. Never claim an order, handoff or delivery is confirmed without verified evidence.',
   buttonsEnabled ? 'Follow the exact business-defined button labels, order and conditions. Do not invent extra buttons when a menu is specified. When buttons are appropriate, emit at most three real buttons in one machine-readable block after the reply: [[IG_BUTTONS]]{"buttons":[{"type":"postback","title":"Example","payload":"example"}]}[[/IG_BUTTONS]]. The example is syntax only, not a menu instruction. Use postback or explicitly authorized HTTPS web_url; titles at most 20 characters. Never print fake button lists.' : 'Buttons are prohibited by the business. Do not emit button markers or simulate clickable buttons even if the customer requests them.'
  ].join('\n');
+}
+
+/** Mirror the webhook's order: personalize first, then decide button permission. */
+export function previewBusinessPrompt(input: {
+ systemInstruction?: unknown; businessInstructions?: unknown; customerUsername?: unknown;
+ tone?: unknown; language?: unknown; assistantName?: unknown;
+}) {
+ const source = String(input.systemInstruction ?? '').trim();
+ const extra = String(input.businessInstructions ?? '').trim();
+ const language = String(input.language ?? '').trim();
+ const tone = String(input.tone ?? '').trim();
+ const name = String(input.assistantName ?? '').trim();
+ const parts = [source];
+ if (extra && !(`\n${source}\n`).includes(`\n${extra}\n`)) parts.push(extra);
+ const preferences = [
+  tone && `Tone: ${tone}`,
+  language && !/^auto\s*detect$/i.test(language) && `Language: ${language}`,
+  name && `Assistant persona name: ${name}`,
+ ].filter(Boolean);
+ if (preferences.length) parts.push('Only where the merchant instructions are silent:', ...preferences);
+ const base = customerAwareBusinessPrompt(parts.filter(Boolean).join('\n'), input.customerUsername);
+ return base + '\n\n' + businessExecutionRules(!promptDisablesInteractiveButtons(base));
 }

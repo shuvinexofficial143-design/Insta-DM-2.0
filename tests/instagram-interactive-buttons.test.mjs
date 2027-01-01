@@ -45,3 +45,11 @@ test('disabled buttons cannot leak through a generated marker',()=>{
  const r=mod.extractInstagramButtons('Hello [[IG_BUTTONS]]{"buttons":[{"type":"postback","title":"Demo","payload":"demo"}]}[[/IG_BUTTONS]]',false);
  assert.equal(r.text,'Hello');assert.equal(r.buttons.length,0);
 });
+
+test('disabled buttons strip every machine block and preserve surrounding text',()=>{
+ const a='[[IG_BUTTONS]]{"buttons":[{"type":"postback","title":"Clay","payload":"clay"}]}[[/IG_BUTTONS]]';
+ const b='[[ig_buttons]]{"buttons":[{"type":"postback","title":"Glaze","payload":"glaze"}]}[[/ig_buttons]]';
+ assert.deepEqual(mod.extractInstagramButtons('Hello '+a+' please choose '+b+' today.',false),{text:'Hello  please choose  today.',buttons:[]});
+ assert.deepEqual(mod.extractInstagramButtons('Hello '+a+' [[IG_BUTTONS]]{"buttons":[',false),{text:'Hello',buttons:[]});
+ assert.deepEqual(mod.extractInstagramButtons('Hello [[/IG_BUTTONS]]',false),{text:'Hello',buttons:[]});
+});

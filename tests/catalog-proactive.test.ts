@@ -37,12 +37,15 @@ test('a buyer who says yes after a design offer receives pictures, while support
 });
 test('verified follow pricing is derived from approved saved price, not from customer claims',async()=>{
  const result=await generateCatalogReply({key:'test',systemPrompt:'Priority Product: Photo Frame',history:[],text:'Price?',catalog,
-  followStatus:true,followDiscountPercent:10,fetcher:async()=>{throw Error('Proactive gallery must not need AI call')}});
+  followStatus:true,followDiscountPercent:10,followDiscountAuthorized:true,fetcher:async()=>{throw Error('Proactive gallery must not need AI call')}});
  assert.match(result.catalog?.products[0].price||'',/₹225/);
  assert.match(result.catalog?.products[0].price||'',/₹250/);
  const unverified=await generateCatalogReply({key:'test',systemPrompt:'Priority Product: Photo Frame',history:[],text:'Price?',catalog,
   followStatus:null,followDiscountPercent:10,fetcher:async()=>{throw Error('No AI call')}});
  assert.equal(unverified.catalog?.products[0].price,'₹250');
+ const unauthorized=await generateCatalogReply({key:'test',systemPrompt:'Priority Product: Photo Frame',history:[],text:'Price?',catalog,
+  followStatus:true,followDiscountPercent:10,fetcher:async()=>{throw Error('No AI call')}});
+ assert.equal(unauthorized.catalog?.products[0].price,'₹250');
 });
 test('blank variant price continues to inherit parent price',()=>{
  assert.equal(cleanCatalogDisplayName('Style-07-Fairy-Memories-Frame.png','Style 7'),'Fairy Memories Frame');
