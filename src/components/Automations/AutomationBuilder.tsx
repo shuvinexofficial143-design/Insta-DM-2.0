@@ -16,7 +16,30 @@ type Media={id:string;content_type?:string;media_type?:string;caption?:string;me
 const readBuilderPreference=(key:string,fallback:string)=>{try{return localStorage.getItem(key)||fallback}catch{return fallback}};
 const DEFAULT_PROMPT='You are a helpful Instagram assistant. Answer naturally, briefly and only about the business.';
 const DEFAULT_FALLBACK='Thanks for your message! Our team will get back to you shortly.';
-const splitPrompt=(raw:string)=>{let prompt=raw;let settings:RegExpMatchArray|null=null;const suffix=/\nTone: (Friendly|Professional|Sales Expert|Customer Support)\. Language: (Auto detect|English|Hindi|Hinglish)\. Human handoff: (enabled|disabled)\.$/;let match;while((match=prompt.match(suffix))){settings=settings||match;prompt=prompt.slice(0,match.index);}return {prompt,tone:settings?.[1],language:settings?.[2],handoff:settings?settings[3]==='enabled':true};};
+// Only a complete trailing settings line is reserved by the legacy format.
+const settingsSuffix = /\nTone: (Friendly|Professional|Sales Expert|Customer Support)\. Language: (Auto detect|English|Hindi|Hinglish)\. Human handoff: (enabled|disabled)\.$/;
+function splitPrompt(raw: string) {
+  let prompt = raw;
+  let settings: RegExpMatchArray | undefined;
+  for (;;) {
+    const match = prompt.match(settingsSuffix);
+    if (!match?.index) break;
+    const body = prompt.slice(0, match.index);
+    if (!body.trim()) break;
+    settings ??= match; // The last block wins for older, repeated suffixes.
+    prompt = body;
+  }
+  return {
+    prompt, tone: settings?.[1], language: settings?.[2],
+    handoff: settings?.[3] !== 'disabled',
+  };
+}
+
+function buildInstruction(raw: string, tone: string, language: string, handoff: boolean) {
+  const { prompt } = splitPrompt(raw);
+  const body = prompt.trim() ? prompt : DEFAULT_PROMPT;
+  return `${body}\nTone: ${tone}. Language: ${language}. Human handoff: ${handoff ? 'enabled' : 'disabled'}.`;
+}
 const kinds:{id:TriggerType;title:string;desc:string;icon:any}[]=[
  {id:'comment',title:'Comment Automation',desc:'Reply to comments on a selected post or reel.',icon:MessageSquare},
  {id:'story_reply',title:'Story Reply',desc:'Reply when someone responds to a selected active story.',icon:Instagram},
@@ -33,13 +56,13 @@ export const AutomationBuilder:React.FC=()=>{
  const[mode,setMode]=useState<'all'|'keywords'>('all'); const[keywords,setKeywords]=useState<string[]>([]); const[kw,setKw]=useState('');
  const[message,setMessage]=useState(''); const[buttons,setButtons]=useState<{label:string;url:string}[]>([]);
  const[media,setMedia]=useState<Media[]>([]); const[mediaId,setMediaId]=useState(''); const[mediaLoading,setMediaLoading]=useState(false); const[mediaError,setMediaError]=useState('');
- const[aiPrompt,setAiPrompt]=useState('You are a helpful Instagram assistant. Answer naturally, briefly and only about the business.');
+ const[aiPrompt,setAiPrompt]=useState(DEFAULT_PROMPT);
  const[fallback,setFallback]=useState("Thanks for your message! Our team will get back to you shortly.");
  const[language,setLanguage]=useState(()=>readBuilderPreference('autoreply_default_ai_language','Auto detect')); const[tone,setTone]=useState(()=>readBuilderPreference('autoreply_default_ai_tone','Friendly')); const[handoff,setHandoff]=useState(true); const[followupEnabled,setFollowupEnabled]=useState(false); const[followupDelayMinutes,setFollowupDelayMinutes]=useState(120); const[advanced,setAdvanced]=useState(false);
  const[delaySeconds,setDelaySeconds]=useState(0); const[tagName,setTagName]=useState(''); const[autoLikeComment,setAutoLikeComment]=useState(false);
  const[testMessage,setTestMessage]=useState(''); const[testError,setTestError]=useState(''); const[testInput,setTestInput]=useState(''); const[testReply,setTestReply]=useState(''); const[testing,setTesting]=useState(false); const[error,setError]=useState('');
  const[testImage,setTestImage]=useState(''),[testSentImage,setTestSentImage]=useState('');const[testCatalog,setTestCatalog]=useState<any>(null);const[testWarning,setTestWarning]=useState('');const[testHistory,setTestHistory]=useState<any[]>([]);const previewVersion=useRef(0);
- useEffect(()=>{previewVersion.current++;setTestImage('');setTestSentImage('');setTestCatalog(null);setTestHistory([]);setTestWarning('');setTestReply('');setTestMessage('');setTesting(false);},[workspaceId,catalogId,aiPrompt,isBuilderOpen]);
+ useEffect(()=>{previewVersion.current++;setTestImage('');setTestSentImage('');setTestCatalog(null);setTestHistory([]);setTestWarning('');setTestReply('');setTestMessage('');setTesting(false);},[workspaceId,catalogId,aiPrompt,tone,language,handoff,isBuilderOpen]);
  const[builderId,setBuilderId]=useState('');
  const[saving,setSaving]=useState(false);const saveInFlight=useRef(false);
  const[catalogChecked,setCatalogChecked]=useState(false);
@@ -79,7 +102,7 @@ export const AutomationBuilder:React.FC=()=>{
  const addButton=()=>{if(buttons.length<3)setButtons([...buttons,{label:'Visit website',url:'https://'}])};
  const save=async(status:'active'|'paused')=>{if(saveInFlight.current)return;setError('');if(type==='dm_ai_conversation'&&aiPrompt.length>MAX_BUSINESS_PROMPT_CHARS-100)return setError('AI instructions must fit within 120,000 characters. No instructions have been cut.');if(catalogId&&catalogError){setCatalogChecked(true);return;}if(!name.trim()||!type)return setError('Add a name and choose an automation type.');if(type==='dm_ai_conversation'&&!aiPrompt.trim())return setError('Add AI instructions before saving.');const duplicate=automations.some(a=>a.id!==editingAutomation?.id&&a.name.trim().toLowerCase()===name.trim().toLowerCase());if(duplicate)return setError('This automation name is already in use.');if(!type)return;if((type==='comment'||type==='story_reply')&&!selected)return setError('Select Instagram content before saving.');
   const tc:TriggerConfig={sheets_enabled:false,...(type==='dm_ai_conversation'?{data_capture_enabled:dataEnabled,data_fields:dataFields}:{data_capture_enabled:false}),all_or_keywords:type==='dm_ai_conversation'?'ai_conversation':mode,keywords:mode==='keywords'?keywords:[],smart_matching:true,...((type==='comment'||type==='story_reply')&&selected?{media_scope:'specific_media',selected_media_id:selected.id,selected_media_type:selected.content_type||selected.media_type||'',selected_media_permalink:selected.permalink||'',selected_media_thumbnail_url:selected.thumbnail_url||selected.media_url||'',selected_media_caption:selected.caption||'',...(type==='comment'?{post_scope:'specific_post',specific_post_url:selected.permalink||''}:{story_scope:'specific_story'})}:{})};
-  const actions:ActionItem[]=type==='dm_ai_conversation'?[{id:`ai_${Date.now()}`,type:'ai_chatbot',...(catalogId?{catalog_id:catalogId}:{}),ai_model:DM_AI_MODEL,ai_system_instruction:aiPrompt.trim()?aiPrompt:`${DEFAULT_PROMPT}\nTone: ${tone}. Language: ${language}. Human handoff: ${handoff?'enabled':'disabled'}.`,followup_enabled:followupEnabled,followup_delay_minutes:followupDelayMinutes},{id:`fallback_${Date.now()}`,type:'send_dm',message_text:fallback}]:[{id:`dm_${Date.now()}`,type:'send_dm',message_text:message,buttons,...(type==='dm'&&catalogId?{catalog_id:catalogId}:{})}];
+  const actions:ActionItem[]=type==='dm_ai_conversation'?[{id:`ai_${Date.now()}`,type:'ai_chatbot',...(catalogId?{catalog_id:catalogId}:{}),ai_model:DM_AI_MODEL,ai_system_instruction:buildInstruction(aiPrompt, tone, language, handoff),followup_enabled:followupEnabled,followup_delay_minutes:followupDelayMinutes},{id:`fallback_${Date.now()}`,type:'send_dm',message_text:fallback}]:[{id:`dm_${Date.now()}`,type:'send_dm',message_text:message,buttons,...(type==='dm'&&catalogId?{catalog_id:catalogId}:{})}];
   if(delaySeconds>0)actions.unshift({id:`delay_${Date.now()}`,type:'add_delay',delay_seconds:Math.min(20,Math.max(1,delaySeconds))});
   if(type==='comment'){actions.unshift({id:`comment_${Date.now()}`,type:'reply_comment',comment_reply_text:editingAutomation?.actions.find(a=>a.type==='reply_comment')?.comment_reply_text??'Sent you a DM 📩'});if(autoLikeComment)actions.unshift(editingAutomation?.actions.find(a=>a.type==='auto_like_comment')??{id:`like_${Date.now()}`,type:'auto_like_comment'});}
   if(tagName.trim())actions.push({id:`tag_${Date.now()}`,type:'add_tag',tag_name:tagName.trim()});
@@ -95,7 +118,7 @@ export const AutomationBuilder:React.FC=()=>{
   const version=previewVersion.current,message=testInput.trim(),image=testImage;setTestMessage(message||'Product image');setTestSentImage(image);setTestError('');setTestWarning('');setTesting(true);setTestReply('');setTestCatalog(null);
   try{
    const token=await(await import('../../lib/supabase')).auth.currentUser?.getIdToken();
-   const r=await fetch('/api/openai/chat',{method:'POST',signal:AbortSignal.timeout(50000),headers:{'Content-Type':'application/json','X-Autoreply-Workspace':workspaceId,...(token?{Authorization:'Bearer '+token}:{})},credentials:'same-origin',body:JSON.stringify({previewMode:'catalog',catalogId,image,text:message,history:testHistory,systemInstruction:aiPrompt.trim()?aiPrompt:`${DEFAULT_PROMPT}\nTone: ${tone}. Language: ${language}. Human handoff: ${handoff?'enabled':'disabled'}.`})});
+   const r=await fetch('/api/openai/chat',{method:'POST',signal:AbortSignal.timeout(50000),headers:{'Content-Type':'application/json','X-Autoreply-Workspace':workspaceId,...(token?{Authorization:'Bearer '+token}:{})},credentials:'same-origin',body:JSON.stringify({previewMode:'catalog',catalogId,image,text:message,history:testHistory,systemInstruction:buildInstruction(aiPrompt, tone, language, handoff)})});
    const payload=await r.json();if(version!==previewVersion.current)return;if(!r.ok||!payload?.ok)throw Error(payload?.error||'AI preview failed.');
    setTestReply(payload.reply||'');setTestCatalog(payload.catalog||null);setTestWarning(payload.warning||'');setTestHistory(previous=>[...previous,{role:'user',content:message||'[Customer sent a product image]'},{role:'assistant',content:payload.reply||''}].slice(-12));setTestInput('');setTestImage('');
   }catch(error:any){if(version===previewVersion.current)setTestError(error?.message||'AI test failed. Please retry.');}finally{if(version===previewVersion.current)setTesting(false);}
