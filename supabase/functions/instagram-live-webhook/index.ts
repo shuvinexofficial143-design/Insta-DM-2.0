@@ -2166,9 +2166,9 @@ Deno.serve(async (req: Request) => {
           if(!error)recentPhotoUrls=[...new Set<string>((deliveries||[]).filter((row:any)=>row.data?.catalog_id===selectedCatalog.id&&Date.parse(row.data.timestamp)>Date.now()-15*60*1000).flatMap((row:any)=>[...(row.data.image_urls||[]),...(row.data.catalog_elements||[]).map((element:any)=>element.image_url)]))];
         }
         const turnWatch=dmTurn?watchDmTurn(admin,dmTurn):null;
-        // Follow rewards are gated by a fresh, real Meta API result, never a customer's claim.
-        const followOfferEnabled=/(?:follow|फॉलो)[\s\S]{0,120}10\s*%|10\s*%[\s\S]{0,120}(?:follow|फॉलो)/iu.test(baseSystemPrompt);
-        const verifiedFollowStatus=followOfferEnabled?await getVerifiedFollowStatus(item.senderId,accessToken):null;
+        // Prompt text can trigger verification only. No structured rule authorizes a discount here.
+        const shouldCheckFollowStatus=/(?:follow|फॉलो)[\s\S]{0,120}10\s*%|10\s*%[\s\S]{0,120}(?:follow|फॉलो)/iu.test(baseSystemPrompt);
+        const verifiedFollowStatus=shouldCheckFollowStatus?await getVerifiedFollowStatus(item.senderId,accessToken):null;
         let generated:any;try{generated = await generateReply(
           openaiKey,
           model,
@@ -2178,7 +2178,7 @@ Deno.serve(async (req: Request) => {
           isGreeting,
           selectedCatalog ? {...selectedCatalog,onSelect:(chosen:any)=>{selectedCatalog=chosen;sendCatalog=true;}} : undefined,
           turnImages, catalogWarning, {
-            memory:context.memory,memorySettings:context.memory_settings,continuity:context.continuity,manualAnchorId:context.manual_context?.id,customerFacts:scannedCustomerFacts,signal:turnWatch?.signal,postId:item.postId,adSource:item.adSource,sharedMediaRefs:item.sharedMediaRefs||[],sharedMediaUnknown:Boolean(item.sharedMediaUnknown),recentPhotoUrls,previousCustomerImages,followStatus:verifiedFollowStatus,followDiscountPercent:followOfferEnabled?10:undefined,
+            memory:context.memory,memorySettings:context.memory_settings,continuity:context.continuity,manualAnchorId:context.manual_context?.id,customerFacts:scannedCustomerFacts,signal:turnWatch?.signal,postId:item.postId,adSource:item.adSource,sharedMediaRefs:item.sharedMediaRefs||[],sharedMediaUnknown:Boolean(item.sharedMediaUnknown),recentPhotoUrls,previousCustomerImages,followStatus:verifiedFollowStatus,followDiscountPercent:undefined,
             historySearch:async(query:string)=>{const {data,error}=await admin.rpc('autoreply_search_conversation',{p_workspace:workspaceId,p_sender:item.senderId,p_query:query});if(error)throw Error('Historical search unavailable');return data;},
             onUsage:(usage:any)=>{for(const key of ['input_tokens','output_tokens','cached_input_tokens','calls','provider_ms'])replyUsage[key]+=usage[key]||0;replyUsage.usage_available=replyUsage.usage_available||usage.usage_available;},
           }
