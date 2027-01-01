@@ -58,7 +58,14 @@ export function extractInstagramButtons(response: unknown, enabled: boolean): { 
   const raw = String(response || '');
   const marker = /\[\[IG_BUTTONS\]\]([\s\S]*?)\[\[\/IG_BUTTONS\]\]/iu;
   const match = raw.match(marker);
-  if (!enabled) return { text: raw.replace(marker, '').trim(), buttons: [] };
+  if (!enabled) {
+    // A model can emit multiple or incomplete machine-only blocks. Never expose
+    // the raw payload to customers when the merchant has disabled buttons.
+    const text = raw.replace(/\[\[IG_BUTTONS\]\][\s\S]*?\[\[\/IG_BUTTONS\]\]/giu, '')
+      .replace(/\[\[IG_BUTTONS\]\][\s\S]*$/iu, '')
+      .replace(/\[\[\/IG_BUTTONS\]\]/giu, '').trim();
+    return { text, buttons: [] };
+  }
   if (match) {
     const text = raw.replace(marker, '').replace(/\[\[IG_BUTTONS\]\][\s\S]*$/iu, '').replace(/\[\[\/?IG_BUTTONS\]\]/giu, '').trim();
     const block = match[1].trim().replace(/^\x60\x60\x60(?:json)?\s*|\s*\x60\x60\x60$/giu, '');

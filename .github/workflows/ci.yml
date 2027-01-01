@@ -79,5 +79,8 @@ jobs:
       - name: Administrator workspace, campaign and pause security
         run: bun run test:admin
 
+      - name: Integrated Instagram bug regressions
+        run: bun run test:integration
+
       - name: Production build
         run: bun run build
