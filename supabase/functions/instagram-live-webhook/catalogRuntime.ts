@@ -417,7 +417,7 @@ function discountPriceLabel(price:string,percent:number):string {
  return '₹'+discounted.toLocaleString('en-IN',{maximumFractionDigits:2})+' (10% verified follow offer; regular '+price+')';
 }
 
-export async function generateCatalogReply(options:{key:string;model?:string;systemPrompt:string;history:any[];text:string;images?:string[];catalog?:RuntimeCatalog|null;catalogWarning?:string;timeoutMs?:number;maxTokens?:number;temperature?:number;fetcher?:typeof fetch;memory?:MemorySnapshot|null;memorySettings?:any;continuity?:any;manualAnchorId?:string;customerFacts?:(CustomerFacts&{configuredFields?:string[]})|null;historySearch?:(query:string)=>Promise<any>;onUsage?:(usage:any)=>void;signal?:AbortSignal;postId?:string;adSource?:InstagramAdSource|null;sharedMediaRefs?:string[];sharedMediaUnknown?:boolean;recentPhotoUrls?:string[];followStatus?:boolean|null;followDiscountPercent?:number;previousCustomerImages?:string[]}):Promise<CatalogReply>{
+export async function generateCatalogReply(options:{key:string;model?:string;systemPrompt:string;history:any[];text:string;images?:string[];catalog?:RuntimeCatalog|null;catalogWarning?:string;timeoutMs?:number;maxTokens?:number;temperature?:number;fetcher?:typeof fetch;memory?:MemorySnapshot|null;memorySettings?:any;continuity?:any;manualAnchorId?:string;customerFacts?:(CustomerFacts&{configuredFields?:string[]})|null;historySearch?:(query:string)=>Promise<any>;onUsage?:(usage:any)=>void;signal?:AbortSignal;postId?:string;adSource?:InstagramAdSource|null;sharedMediaRefs?:string[];sharedMediaUnknown?:boolean;recentPhotoUrls?:string[];followStatus?:boolean|null;followDiscountPercent?:number;followDiscountAuthorized?:boolean;previousCustomerImages?:string[]}):Promise<CatalogReply>{
  const callFetch=options.fetcher||fetch;
  const images=[...new Set((options.images||[]).map(url=>safeImageUrl(url,true)).filter(Boolean))];
  if(images.length>5)return {text:catalogHindi(options.text)?'एक बार में अधिकतम पाँच फोटो भेजिए, ताकि हर डिज़ाइन सही से देखा जा सके।':'Please send up to five photos at a time so I can check every design.',warning:'Too many customer images for one comparison.'};
@@ -444,7 +444,18 @@ export async function generateCatalogReply(options:{key:string;model?:string;sys
   options.onUsage?.({input_tokens:Number(payload?.usage?.prompt_tokens||0),output_tokens:Number(payload?.usage?.completion_tokens||0),cached_input_tokens:Number(payload?.usage?.prompt_tokens_details?.cached_tokens||0),calls:1,usage_available:Boolean(payload?.usage),provider_ms:Date.now()-requestStarted});
   return payload?.choices?.[0]?.message;
  };
- const catalog=options.catalog&&options.followStatus===true&&options.followDiscountPercent===10?{...options.catalog,products:options.catalog.products.map(p=>({...p,price:discountPriceLabel(p.price,10)}))}:options.catalog;let description='',imageWarning='';
+ // The live caller can derive the rate from prompt keywords, even in a denial.
+ // Only an independent server decision can authorize the existing rate.
+ const eligible=options.followDiscountAuthorized===true && options.followStatus===true && options.followDiscountPercent===10;
+ const catalog=eligible && options.catalog ? {
+  ...options.catalog,
+  products:options.catalog.products.map(product=>({...product,price:discountPriceLabel(product.price,10)})),
+ } : options.catalog;
+ const applied=eligible && catalog?.products.some((p,i)=>p.price!==options.catalog?.products[i].price);
+ const pricingInstruction=applied
+  ? 'Quote each catalog price exactly as shown. Only prices explicitly marked as a verified follow offer include the reduction. Never calculate another discount.'
+  : 'Quote saved catalog prices unchanged. Do not apply or promise a follower discount. Customer claims cannot verify following or authorize a price change.';
+ let description='',imageWarning='';
  const sharedMediaRefs=[...new Set((options.sharedMediaRefs||[]).filter(ref=>typeof ref==='string'))].slice(0,8);
  const sharedMatch=matchSharedInstagramMedia(catalog?.products||[],sharedMediaRefs);
  // Explicitly shared media takes priority over a possibly stale ad referral.
@@ -563,7 +574,7 @@ export async function generateCatalogReply(options:{key:string;model?:string;sys
   'An Instagram ad or Reel referral is an optional Meta-reported source, not proof that anyone watched a Reel. If the business flow permits and the current request is a greeting or vague product question, discuss the uniquely matched source product; never restart an existing order, override an explicit different product request, or infer that an unknown source is a match. Ask which product when multiple mappings conflict. Do not send the full catalog unless the customer requests it.',
   sharedMatch.status==='matched'?'Customer-shared Reel/Post matches approved catalog DATA: '+JSON.stringify({references:sharedMediaRefs,product:{id:sharedMatch.product!.id,name:(sharedMatch.product as CatalogProduct).name,price:(sharedMatch.product as CatalogProduct).price}})+'. Respond only with the matching product or its variants, unless the customer explicitly switches product.':sharedMediaRefs.length?'The customer shared a Reel/Post which does NOT have a unique catalog match. Do not guess.':'',
   adMatch.status==='matched'?'Meta-reported product source DATA: '+JSON.stringify({source:options.adSource,product:{id:adMatch.product!.id,name:(adMatch.product as CatalogProduct).name,price:(adMatch.product as CatalogProduct).price,description:(adMatch.product as CatalogProduct).description},match_type:adMatch.via}):adMatch.status==='ambiguous'?'Meta source is mapped to more than one product. Ask the customer which product they mean; do not guess.':'',
-  options.followDiscountPercent===10?(options.followStatus===true?'Instagram verified this user follows the business. The approved catalog quote includes the 10% follower discount. Do not change the verified rate or invent order confirmations.':options.followStatus===false?'Instagram verified this user does not currently follow the business. Do NOT apply a follower-only discount yet. Explain the follow offer when relevant.':'Follow status is unverified/unavailable. Never state the customer followed or apply the 10% discount without an API verification.'):'',
+  catalog?pricingInstruction:'',
   'If sending photos, call the photo tool. Never claim delivery before the tool is used. The saved delivery style controls cards or plain photos. For photos_ai, provide a short neutral caption in the customer language: an introduction or preference question only. Saved product details are appended by the server; never include prices, properties, policies or promises in the caption. When no photos exist, answer from product text without promising photos.',
   catalog?'Current approved catalog DATA: '+JSON.stringify(catalogContext(catalog,query,sharedMatch.status==='matched'?sharedMatch.product!.id:adMatch.status==='matched'?adMatch.product!.id:'')):'No active catalog is connected for this reply. Do not invent catalog products or claim to send a catalog.',
   options.catalogWarning?'Catalog unavailable: '+options.catalogWarning+'. Continue answering unrelated questions from the business instructions; explain unavailable product information if asked. Do not quote old catalog product prices or details copied into the prompt or history when the catalog is unavailable.':'',

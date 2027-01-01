@@ -1,4 +1,4 @@
-import { DM_AI_MODEL, customerAwareBusinessPrompt } from '../../supabase/functions/instagram-live-webhook/openaiConfig.js';
+import { DM_AI_MODEL, previewBusinessPrompt } from '../../supabase/functions/instagram-live-webhook/openaiConfig.js';
 import {
   deterministicCustomerFacts,
   mergeCustomerFacts,
@@ -553,17 +553,14 @@ export async function simulateSandboxInteraction(params: SandboxSimulateParams) 
   }
 
   // Live OpenAI path (when OPENAI_API_KEY is configured) — zero Meta calls, zero DB writes
-  const promptParts = [
-    normalizeText(params.systemInstruction || template.ai_config?.system_prompt)
-      || 'You are a helpful Indian D2C Instagram sales assistant. Reply naturally and concisely.',
-    normalizeText(params.businessInstructions || template.ai_config?.business_instructions)
-      ? `Business Rules: ${normalizeText(params.businessInstructions || template.ai_config?.business_instructions)}`
-      : '',
-    `Tone: ${tone}. Language: ${language === 'Auto detect' ? 'Match customer language (English, Hindi, or Hinglish)' : language}.`,
-    params.assistantName ? `Assistant persona name: ${params.assistantName}.` : '',
-  ].filter(Boolean).join('\n');
-
-  const combinedSystemPrompt = customerAwareBusinessPrompt(promptParts, params.customerUsername || 'demo_buyer');
+  const combinedSystemPrompt = previewBusinessPrompt({
+    systemInstruction: params.systemInstruction || template.ai_config?.system_prompt,
+    businessInstructions: params.businessInstructions || template.ai_config?.business_instructions,
+    tone: params.tone || template.ai_config?.tone,
+    language: params.language || template.ai_config?.language,
+    assistantName: params.assistantName,
+    customerUsername: params.customerUsername || 'demo_buyer',
+  });
   const sources = [
     ...history
       .filter((m) => m.role === 'user' && normalizeText(m.content))
@@ -587,6 +584,7 @@ export async function simulateSandboxInteraction(params: SandboxSimulateParams) 
       key: params.openAiKey,
       model: DM_AI_MODEL,
       systemPrompt: combinedSystemPrompt,
+      followStatus: null, // Simulated identities have no Instagram verification.
       history,
       text: params.text,
       images: params.images || [],
